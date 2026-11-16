@@ -1,0 +1,103 @@
+<div class="flex min-h-0 flex-1 flex-col gap-5 p-4 md:px-6 md:py-5">
+  @if (fase() === 'erro') {
+    <p-message severity="error" role="alert">Não foi possível carregar o período.</p-message>
+  }
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <p class="text-sm text-[var(--p-text-muted-color)]">Lançamentos</p>
+    <p-inputgroup class="w-full sm:max-w-xs">
+      <input
+        pInputText
+        id="lancamentos-nome"
+        class="w-full"
+        placeholder="Pesquise pelo nome"
+        aria-label="Nome"
+        [ngModel]="rascunhoNome()"
+        (ngModelChange)="rascunhoNome.set($event)"
+        (keydown.enter)="filtrar()"
+      />
+      <button pButton type="button" [outlined]="true" [iconOnly]="true" aria-label="Pesquisar" (click)="filtrar()">
+        <svg data-p-icon="search" pButtonIcon aria-hidden="true"></svg>
+      </button>
+    </p-inputgroup>
+  </div>
+
+  <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Lançamentos</h1>
+      <p
+        appTextoDigitado
+        class="mt-1 text-sm text-[var(--p-primary-color)]"
+        texto="Acompanhe o que entrou, saiu e o que ainda falta pagar."
+      ></p>
+    </div>
+    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <p-selectbutton
+        aria-label="Agrupar período"
+        [options]="recortes"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        [allowEmpty]="true"
+        [ngModel]="recorte()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="escolherRecorte($event)"
+      />
+      <label class="sr-only" for="lancamentos-de">De</label>
+      <p-datepicker
+        inputId="lancamentos-de"
+        [showOnFocus]="false"
+        class="w-full sm:w-44"
+        dataType="string"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        iconDisplay="button"
+        appendTo="body"
+        [ngModel]="rascunhoDe()"
+        (ngModelChange)="rascunhoDe.set($event)"
+      />
+      <label class="sr-only" for="lancamentos-ate">Até</label>
+      <p-datepicker
+        inputId="lancamentos-ate"
+        class="w-full sm:w-44"
+        dataType="string"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        iconDisplay="button"
+        appendTo="body"
+        [ngModel]="rascunhoAte()"
+        (ngModelChange)="rascunhoAte.set($event)"
+      />
+      <button pButton type="button" [outlined]="true" (click)="filtrar()">
+        <svg data-p-icon="filter" pButtonIcon aria-hidden="true"></svg>
+        <span pButtonLabel>Filtrar</span>
+      </button>
+      <button pButton type="button" (click)="abrirNovo()"><span pButtonLabel>Novo lançamento</span></button>
+    </div>
+  </div>
+
+  @if (editando()) {
+    <app-dialogo-lancamento
+      [inicial]="modeloLancamento()"
+      [categorias]="categorias()"
+      (enviado)="salvar($event)"
+      (cancelou)="fecharFormulario()"
+    />
+  }
+
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--p-content-border-color)] bg-[var(--p-content-background)]">
+    <app-tabela-lancamentos
+      class="flex min-h-0 flex-1 flex-col"
+      [linhas]="linhas()"
+      [fasePronta]="fase() === 'pronta'"
+      [temProxima]="temProxima()"
+      (editar)="abrirEdicao($event)"
+      (excluir)="pedirExclusao($event)"
+      (marcar)="marcar($event)"
+      (proxima)="proxima()"
+    />
+  </div>
+
+  @if (exclusaoPendente()) {
+    <app-confirmar-exclusao (confirmou)="confirmarExclusao()" (cancelou)="cancelarExclusao()" />
+  }
+</div>

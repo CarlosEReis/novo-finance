@@ -1,0 +1,14 @@
+<p-dialog
+  header="Excluir este lançamento?"
+  [visible]="true"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="true"
+  (visibleChange)="aoFechar($event)"
+>
+  <ng-template #footer>
+    <button #cancelar pButton type="button" [outlined]="true" (click)="cancelou.emit()"><span pButtonLabel>Cancelar</span></button>
+    <button pButton type="button" severity="danger" (click)="confirmou.emit()"><span pButtonLabel>Excluir</span></button>
+  </ng-template>
+</p-dialog>

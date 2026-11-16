@@ -1,0 +1,24 @@
+<p-dialog
+  [visible]="true"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="true"
+  appendTo="body"
+  [style]="{ width: 'min(42rem, calc(100vw - 2rem))' }"
+  (visibleChange)="aoFechar($event)"
+>
+  <ng-template #header let-rotulo="ariaLabelledBy">
+    <div class="min-w-0 pe-2">
+      <span [id]="rotulo" class="block text-2xl font-semibold" [class]="corDoTitulo()">{{ titulo() }}</span>
+      <span class="mt-1 block text-sm text-[var(--p-text-muted-color)]">Insira as informações abaixo.</span>
+    </div>
+  </ng-template>
+  <app-formulario-lancamento
+    [inicial]="inicial()"
+    [categorias]="categorias()"
+    (enviado)="enviado.emit($event)"
+    (cancelou)="cancelou.emit()"
+    (tipo)="definirTipo($event)"
+  />
+</p-dialog>

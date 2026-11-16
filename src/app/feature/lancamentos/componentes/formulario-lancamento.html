@@ -1,0 +1,205 @@
+<form class="flex flex-col gap-4" (submit)="enviar($event)">
+  <div class="flex flex-col gap-1 text-sm">
+    <label for="lancamento-nome">Título</label>
+    <input id="lancamento-nome" pInputText class="w-full" data-field="name" placeholder="Título" [formField]="formulario.name" />
+  </div>
+
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm" data-capture="tipo-de-pagamento">
+      <p id="tipo-de-pagamento">Tipo de Pagamento</p>
+      <p-selectbutton
+        ariaLabelledBy="tipo-de-pagamento"
+        [fluid]="true"
+        [options]="agendas"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        [allowEmpty]="false"
+        [ngModel]="modelo().schedule"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="escolherAgenda($event)"
+      />
+    </div>
+    @if (modelo().schedule !== 'RECORRENTE') {
+      <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <p id="status-pagamento">Status</p>
+        <p-selectbutton
+          data-field="status"
+          ariaLabelledBy="status-pagamento"
+          [class.status-pago]="modelo().status === 'PAGO'"
+          [class.status-pagar]="modelo().status === 'PAGAR'"
+          [fluid]="true"
+          [options]="statusFormulario()"
+          optionLabel="rotulo"
+          optionValue="codigo"
+          [allowEmpty]="false"
+          [ngModel]="modelo().status"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="definir('status', $event)"
+        />
+      </div>
+    }
+  </div>
+
+  @if (!modelo().id && modelo().schedule === 'PARCELADO') {
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <label for="lancamento-total">Valor Total</label>
+        <p-inputnumber
+          inputId="lancamento-total"
+          class="w-full"
+          data-field="amount"
+          mode="currency"
+          currency="BRL"
+          locale="pt-BR"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          [ngModel]="valorNumero()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="definirValor($event)"
+        />
+      </div>
+      <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <label for="lancamento-parcelas">Qtde. Parcelas</label>
+        <p-inputnumber
+          inputId="lancamento-parcelas"
+          class="w-full"
+          data-field="installmentCount"
+          mode="decimal"
+          [showButtons]="true"
+          buttonLayout="horizontal"
+          [minFractionDigits]="0"
+          [maxFractionDigits]="0"
+          [ngModel]="parcelasNumero()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="definirParcelas($event)"
+        >
+          <ng-template #incrementbuttonicon>
+            <svg data-p-icon="plus" aria-hidden="true"></svg>
+          </ng-template>
+          <ng-template #decrementbuttonicon>
+            <svg data-p-icon="minus" aria-hidden="true"></svg>
+          </ng-template>
+        </p-inputnumber>
+      </div>
+    </div>
+  }
+
+  @if (!modelo().id && modelo().schedule === 'RECORRENTE') {
+    <div class="flex flex-col gap-1 text-sm" data-field="amountKind">
+      <p id="valor-natureza">Valor</p>
+      <p-selectbutton
+        ariaLabelledBy="valor-natureza"
+        [options]="naturezas"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        [allowEmpty]="true"
+        [ngModel]="modelo().amountKind || null"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="escolherNatureza($event ?? '')"
+      />
+    </div>
+  }
+
+  <div class="flex flex-col gap-3 sm:flex-row">
+    <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+      <label for="lancamento-tipo">Tipo</label>
+      <p-select
+        inputId="lancamento-tipo"
+        class="w-full"
+        data-field="type"
+        appendTo="body"
+        [options]="tipos"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        [ngModel]="modelo().type"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="definir('type', $event)"
+      >
+        <ng-template #selectedItem let-tipo>
+          <p-tag [value]="tipo.rotulo" [severity]="tipo.cor" />
+        </ng-template>
+        <ng-template #item let-tipo>
+          <p-tag [value]="tipo.rotulo" [severity]="tipo.cor" />
+        </ng-template>
+      </p-select>
+    </div>
+    <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+      <label for="lancamento-categoria">Categoria</label>
+      <p-select
+        inputId="lancamento-categoria"
+        class="w-full"
+        data-field="category"
+        appendTo="body"
+        [options]="categorias()"
+        optionLabel="name"
+        optionValue="code"
+        placeholder="Selecione a categoria"
+        [ngModel]="modelo().categoryCode"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="definir('categoryCode', $event)"
+      />
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-3 sm:flex-row">
+    @if (modelo().id || modelo().schedule !== 'PARCELADO') {
+      <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <label for="lancamento-valor">Valor</label>
+        <p-inputnumber
+          inputId="lancamento-valor"
+          class="w-full"
+          data-field="amount"
+          mode="currency"
+          currency="BRL"
+          locale="pt-BR"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          [ngModel]="valorNumero()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="definirValor($event)"
+        />
+      </div>
+    } @else {
+      <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <label for="lancamento-parcela">Valor</label>
+        <p-inputnumber
+          inputId="lancamento-parcela"
+          class="w-full"
+          mode="currency"
+          currency="BRL"
+          locale="pt-BR"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          [disabled]="true"
+          [ngModel]="parcelaPrevista()"
+          [ngModelOptions]="{ standalone: true }"
+        />
+      </div>
+    }
+    <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+      <label for="lancamento-dia">{{ modelo().type === 'EXPENSE' ? 'Data de vencimento' : 'Data' }}</label>
+      <p-datepicker
+        inputId="lancamento-dia"
+        class="w-full"
+        data-field="occurredOn"
+        dataType="string"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        iconDisplay="button"
+        appendTo="body"
+        [ngModel]="diaExibido()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="definir('occurredOn', $event)"
+      />
+    </div>
+  </div>
+
+  @if (erro()) {
+    <p-message severity="error" role="alert">{{ erro() }}</p-message>
+  }
+
+  <div class="flex justify-end gap-2">
+    <button pButton type="button" [outlined]="true" (click)="cancelou.emit()"><span pButtonLabel>Cancelar</span></button>
+    <button pButton type="submit"><span pButtonLabel>{{ modelo().id ? 'Atualizar' : 'Adicionar' }}</span></button>
+  </div>
+</form>
