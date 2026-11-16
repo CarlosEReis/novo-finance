@@ -1,0 +1,14 @@
+<div class="flex flex-col items-center gap-3">
+  <button pButton type="button" [text]="true" [rounded]="true" [iconOnly]="true" [attr.aria-label]="escuro() ? 'Claro' : 'Escuro'" (click)="alternar()">
+    @if (escuro()) {
+      <svg data-p-icon="sun" pButtonIcon aria-hidden="true"></svg>
+    } @else {
+      <svg data-p-icon="moon" pButtonIcon aria-hidden="true"></svg>
+    }
+    <span pButtonLabel class="sr-only">{{ escuro() ? 'Claro' : 'Escuro' }}</span>
+  </button>
+  <button pButton type="button" [text]="true" [rounded]="true" [iconOnly]="true" aria-label="Sair" (click)="sair()">
+    <svg data-p-icon="sign-out" pButtonIcon aria-hidden="true"></svg>
+    <span pButtonLabel class="sr-only">Sair</span>
+  </button>
+</div>

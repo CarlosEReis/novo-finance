@@ -1,0 +1,65 @@
+<p-sidebar-layout>
+  <p-sidebar id="navegacao" side="left" variant="sidebar" collapsible="none" width="4.75rem" data-rail="icone">
+    <p-sidebar-spacer />
+    <p-sidebar-aside>
+      <p-sidebar-panel>
+        <p-sidebar-header>
+          <p-sidebar-menu>
+            <p-sidebar-menu-item>
+              <a pSidebarMenuButton routerLink="/" aria-label="Finanças">
+                <span
+                  class="flex size-9 items-center justify-center rounded-lg border border-[var(--p-content-border-color)] text-[var(--p-primary-color)]"
+                >
+                  <svg data-p-icon="wallet" aria-hidden="true"></svg>
+                </span>
+                <span>Finanças</span>
+              </a>
+            </p-sidebar-menu-item>
+          </p-sidebar-menu>
+        </p-sidebar-header>
+        <p-sidebar-content>
+          <p-sidebar-group>
+            <p-sidebar-group-content>
+              <p-sidebar-menu>
+                <p-sidebar-menu-item>
+                  <a
+                    pSidebarMenuButton
+                    routerLink="/"
+                    routerLinkActive
+                    #lancamentosAtivo="routerLinkActive"
+                    [routerLinkActiveOptions]="{ exact: true }"
+                    [isActive]="lancamentosAtivo.isActive"
+                  >
+                    <svg data-p-icon="list" aria-hidden="true"></svg>
+                    <span>Lançamentos</span>
+                  </a>
+                </p-sidebar-menu-item>
+                <p-sidebar-menu-item>
+                  <a
+                    pSidebarMenuButton
+                    routerLink="/dashboard"
+                    routerLinkActive
+                    #painelAtivo="routerLinkActive"
+                    [routerLinkActiveOptions]="{ exact: true }"
+                    [isActive]="painelAtivo.isActive"
+                  >
+                    <svg data-p-icon="chart-bar" aria-hidden="true"></svg>
+                    <span>Dashboard</span>
+                  </a>
+                </p-sidebar-menu-item>
+              </p-sidebar-menu>
+            </p-sidebar-group-content>
+          </p-sidebar-group>
+        </p-sidebar-content>
+        <p-sidebar-footer>
+          <app-cabecalho />
+        </p-sidebar-footer>
+      </p-sidebar-panel>
+    </p-sidebar-aside>
+  </p-sidebar>
+  <p-sidebar-main>
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
+      <router-outlet />
+    </div>
+  </p-sidebar-main>
+</p-sidebar-layout>
