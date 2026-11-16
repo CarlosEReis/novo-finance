@@ -1,0 +1,9 @@
+<main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 bg-[var(--p-surface-50)] p-4 text-[var(--p-text-color)] escuro:bg-[var(--p-surface-950)]">
+  @if (mostrandoCadastro()) {
+    <app-form-cadastro [erro]="erroCadastro()" (enviado)="cadastrar($event)" />
+    <button pButton type="button" [link]="true" (click)="mostrarLogin()"><span pButtonLabel>Entrar</span></button>
+  } @else {
+    <app-form-login [erro]="erroEntrada()" (enviado)="entrar($event)" />
+    <button pButton type="button" [link]="true" (click)="mostrarCadastro()"><span pButtonLabel>Criar conta</span></button>
+  }
+</main>
