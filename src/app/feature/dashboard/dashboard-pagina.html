@@ -1,0 +1,81 @@
+<div class="flex min-h-0 flex-1 flex-col gap-5 p-4 md:px-6 md:py-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-[var(--p-text-muted-color)]">Dashboard</p>
+    <div class="flex items-center gap-3">
+      <p-iconfield>
+        <p-inputicon>
+          <svg data-p-icon="search" class="size-4" aria-hidden="true"></svg>
+        </p-inputicon>
+        <input
+          pInputText
+          type="search"
+          class="w-44 sm:w-56"
+          placeholder="Pesquisar"
+          aria-label="Pesquisar"
+          [ngModel]="busca()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="busca.set($event)"
+        />
+      </p-iconfield>
+      <p-overlaybadge
+        styleClass="aviso-pulso"
+        severity="danger"
+        badgeSize="small"
+        [style]="{ width: '0.45rem', height: '0.45rem', minWidth: '0.45rem' }"
+      >
+        <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Avisos">
+          <svg data-p-icon="bell" pButtonIcon class="size-6" aria-hidden="true"></svg>
+        </button>
+      </p-overlaybadge>
+      <p-avatar shape="circle" size="large" ariaLabel="Usuário">
+        <svg data-p-icon="user" class="size-6" aria-hidden="true"></svg>
+      </p-avatar>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Dashboard</h1>
+      <p
+        appTextoDigitado
+        class="mt-1 text-sm text-[var(--p-primary-color)]"
+        texto="Resumo de entradas, despesas e saldo no período."
+      ></p>
+    </div>
+    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+      <p-selectbutton
+        aria-label="Agrupar período"
+        [options]="recortes"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        [allowEmpty]="true"
+        [ngModel]="recorte()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="escolherRecorte($event)"
+      />
+      <button pButton type="button" iconPos="right" [disabled]="!resumo()" (click)="baixar()">
+        <svg data-p-icon="download" pButtonIcon aria-hidden="true"></svg>
+        <span pButtonLabel>Baixar</span>
+      </button>
+      <p-datepicker
+        inputId="dashboard-periodo"
+        ariaLabel="Intervalo"
+        selectionMode="range"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        iconDisplay="button"
+        appendTo="body"
+        [readonlyInput]="true"
+        [ngModel]="intervalo()"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="definirIntervalo($event)"
+      />
+    </div>
+  </div>
+
+  @if (fase() === 'erro') {
+    <p-message severity="error" role="alert">Não foi possível carregar o período.</p-message>
+  } @else {
+    <app-painel-dashboard [resumo]="resumo()" [lancamentos]="lancamentos()" />
+  }
+</div>

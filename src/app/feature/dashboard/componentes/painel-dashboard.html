@@ -1,0 +1,434 @@
+<div class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+  <div class="flex min-w-0 flex-col gap-4">
+    <section class="grid gap-4 sm:grid-cols-3" aria-label="Totais">
+      <div class="montar" style="--ordem: 0">
+        <p-card class="molde" aria-hidden="true">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-1 flex-col gap-3">
+              <p-skeleton width="5rem" height="0.8rem" />
+              <p-skeleton width="8rem" height="1.75rem" />
+            </div>
+            <p-skeleton shape="circle" size="2.25rem" />
+          </div>
+          <div class="mt-3"><p-skeleton width="7rem" height="0.8rem" /></div>
+        </p-card>
+        @if (resumo(); as atual) {
+          <p-card class="peca">
+            <div class="flex items-start justify-between gap-3">
+              <p class="text-sm text-[var(--p-text-muted-color)]">
+                Saldo
+                <span
+                  appValorContado
+                  class="mt-2 block text-2xl font-semibold text-[var(--p-text-color)]"
+                  [valor]="atual.balance"
+                  [atraso]="0"
+                ></span>
+              </p>
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--p-content-border-color)]">
+                <svg data-p-icon="wallet" class="size-4" aria-hidden="true"></svg>
+              </span>
+            </div>
+            @if (atual.toReview; as revisar) {
+              <p class="mt-3 text-sm text-[var(--p-text-muted-color)]">
+                A revisar <span appValorContado [valor]="revisar" [atraso]="0"></span>
+              </p>
+            }
+          </p-card>
+        }
+      </div>
+      <div class="montar" style="--ordem: 1">
+        <p-card class="molde" aria-hidden="true">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-1 flex-col gap-3">
+              <p-skeleton width="5rem" height="0.8rem" />
+              <p-skeleton width="8rem" height="1.75rem" />
+            </div>
+            <p-skeleton shape="circle" size="2.25rem" />
+          </div>
+          <div class="mt-3"><p-skeleton width="7rem" height="0.8rem" /></div>
+        </p-card>
+        @if (resumo(); as atual) {
+          <p-card class="peca">
+            <div class="flex items-start justify-between gap-3">
+              <p class="text-sm text-[var(--p-text-muted-color)]">
+                Entradas
+                <span
+                  appValorContado
+                  class="mt-2 block text-2xl font-semibold text-[var(--p-text-color)]"
+                  [valor]="atual.deposit"
+                  [atraso]="120"
+                ></span>
+              </p>
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--p-content-border-color)]">
+                <svg data-p-icon="arrow-down" class="size-4" aria-hidden="true"></svg>
+              </span>
+            </div>
+            <p class="mt-3 text-sm text-[var(--p-text-muted-color)]">
+              A receber <span appValorContado [valor]="atual.toReceive" [atraso]="120"></span>
+            </p>
+          </p-card>
+        }
+      </div>
+      <div class="montar" style="--ordem: 2">
+        <p-card class="molde" aria-hidden="true">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-1 flex-col gap-3">
+              <p-skeleton width="5rem" height="0.8rem" />
+              <p-skeleton width="8rem" height="1.75rem" />
+            </div>
+            <p-skeleton shape="circle" size="2.25rem" />
+          </div>
+          <div class="mt-3"><p-skeleton width="7rem" height="0.8rem" /></div>
+        </p-card>
+        @if (resumo(); as atual) {
+          <p-card class="peca">
+            <div class="flex items-start justify-between gap-3">
+              <p class="text-sm text-[var(--p-text-muted-color)]">
+                Despesas
+                <span
+                  appValorContado
+                  class="mt-2 block text-2xl font-semibold text-[var(--p-text-color)]"
+                  [valor]="atual.expense"
+                  [atraso]="240"
+                ></span>
+              </p>
+              <span class="flex size-9 shrink-0 items-center justify-center rounded-full border border-[var(--p-content-border-color)]">
+                <svg data-p-icon="arrow-up" class="size-4" aria-hidden="true"></svg>
+              </span>
+            </div>
+            <div class="mt-3 flex items-baseline justify-between gap-2 text-sm whitespace-nowrap text-[var(--p-text-muted-color)]">
+              <p>Investimentos <span appValorContado [valor]="atual.investment" [atraso]="240"></span></p>
+              <p>A pagar <span appValorContado [valor]="atual.toPay" [atraso]="240"></span></p>
+            </div>
+          </p-card>
+        }
+      </div>
+    </section>
+
+    <div class="montar" style="--ordem: 3">
+    <p-card class="molde" aria-hidden="true">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <p-skeleton width="9rem" height="1rem" />
+        <p-skeleton width="6.5rem" height="2.25rem" />
+      </div>
+      <p-skeleton width="100%" height="18rem" />
+    </p-card>
+    @if (resumo()) {
+    <p-card class="peca">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div class="flex items-center gap-2">
+            <svg data-p-icon="chart-bar" class="size-4" aria-hidden="true"></svg>
+            <h2 class="text-base font-semibold">Fluxo de caixa</h2>
+            <p-tag value="Exemplo" severity="secondary" />
+          </div>
+          <div class="flex flex-wrap gap-4 text-xs text-[var(--p-text-muted-color)]">
+            <span class="flex items-center gap-1.5"><i class="nivel-entrada inline-block size-2.5 rounded-sm" aria-hidden="true"></i> Entrada</span>
+            <span class="flex items-center gap-1.5"><i class="nivel-saida inline-block size-2.5 rounded-sm" aria-hidden="true"></i> Saída</span>
+            <span class="flex items-center gap-1.5"><i class="nivel-investimento inline-block size-2.5 rounded-sm" aria-hidden="true"></i> Investimento</span>
+          </div>
+        </div>
+        <p-select
+          ariaLabel="Visão do fluxo"
+          [options]="visoes"
+          optionLabel="rotulo"
+          optionValue="codigo"
+          appendTo="body"
+          [ngModel]="visaoFluxo()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="visaoFluxo.set($event)"
+        />
+      </div>
+      <div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2" role="img" aria-label="Fluxo de caixa de exemplo, com entrada, saída e investimento">
+        <div class="flex h-72 flex-col justify-between text-right text-[0.65rem] leading-none text-[var(--p-text-muted-color)]">
+          @for (marca of marcasFluxo(); track marca) {
+            <span>{{ eixo(marca) }}</span>
+          }
+        </div>
+        <div class="relative h-72">
+          <div class="absolute inset-0 flex flex-col justify-between" aria-hidden="true">
+            @for (marca of marcasFluxo(); track marca) {
+              <div class="h-px bg-[var(--p-content-border-color)]"></div>
+            }
+          </div>
+          <div class="absolute inset-0 flex items-end">
+            @for (barra of barras(); track barra.rotulo; let indice = $index) {
+              <div class="flex h-full min-w-0 flex-1 items-end justify-center" [attr.title]="detalheFluxo(barra)">
+                <div
+                  class="coluna-fluxo flex w-[55%] flex-col-reverse overflow-hidden rounded-t"
+                  [class.subindo]="fluxoSubindo()"
+                  [style.--mes]="indice"
+                  [style.height.%]="alturaFluxo(barra)"
+                >
+                  <div class="nivel-entrada min-h-0.5" [style.flex]="barra.entrada"></div>
+                  <div class="nivel-saida min-h-0.5" [style.flex]="barra.saida"></div>
+                  <div class="nivel-investimento min-h-0.5" [style.flex]="barra.investimento"></div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+        <div></div>
+        <div class="mt-2 flex">
+          @for (barra of barras(); track barra.rotulo; let indice = $index) {
+            <span
+              class="rotulo-fluxo min-w-0 flex-1 truncate text-center text-xs text-[var(--p-text-muted-color)]"
+              [class.subindo]="fluxoSubindo()"
+              [style.--mes]="indice"
+              >{{ barra.rotulo }}</span
+            >
+          }
+        </div>
+      </div>
+    </p-card>
+    }
+    </div>
+
+    <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(14rem,16.5rem)]">
+      <div class="montar" style="--ordem: 5">
+      <p-card class="molde" aria-hidden="true">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <p-skeleton width="6rem" height="1rem" />
+          <p-skeleton width="10rem" height="2.25rem" />
+        </div>
+        <div class="flex flex-col gap-3">
+          @for (traco of tracosEsqueleto; track traco) {
+            <p-skeleton width="100%" height="2.25rem" />
+          }
+        </div>
+      </p-card>
+      @if (resumo()) {
+      <p-card class="peca">
+        <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-semibold">Histórico</h2>
+            @if (exemplo()) {
+              <p-tag value="Exemplo" severity="secondary" />
+            }
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <p-inputgroup>
+              <input pInputText aria-label="Buscar no histórico" placeholder="Nome" [ngModel]="busca()" (ngModelChange)="busca.set($event)" />
+            </p-inputgroup>
+            <p-select
+              ariaLabel="Tipo do histórico"
+              [options]="tipos"
+              optionLabel="rotulo"
+              optionValue="codigo"
+              appendTo="body"
+              [ngModel]="tipo()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="tipo.set($event)"
+            />
+          </div>
+        </div>
+        <p-table [value]="linhas()">
+          <ng-template #header>
+            <tr>
+              <th>Descrição</th>
+              <th>Categoria</th>
+              <th class="text-right">Valor</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-linha>
+            <tr>
+              <td>
+                <p class="font-medium">{{ linha.name }}</p>
+                <p class="text-xs text-[var(--p-text-muted-color)]">{{ dia(linha.occurredOn) }}</p>
+              </td>
+              <td><p-tag [value]="linha.categoryName" severity="secondary" /></td>
+              <td class="text-right whitespace-nowrap" [attr.data-valor]="linha.type">{{ rotuloTipo[linha.type] }} {{ real(linha.amount) }}</td>
+            </tr>
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr>
+              <td colspan="3">Nada encontrado nesse filtro.</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </p-card>
+      }
+      </div>
+
+      <div class="montar" style="--ordem: 6">
+        <div class="molde analise" aria-hidden="true">
+          <p-skeleton width="3.25rem" height="3.25rem" borderRadius="0.9rem" />
+          <p-skeleton width="70%" height="1.25rem" />
+          <p-skeleton width="100%" height="2.5rem" />
+          <p-skeleton class="mt-auto" width="100%" height="2.5rem" borderRadius="999px" />
+        </div>
+        @if (resumo()) {
+          <article class="peca analise">
+            <div class="analise-marca" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="size-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M4 16.5 9 11l3 3 7.5-8" />
+                <path d="M14 6h6v6" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-lg font-semibold tracking-tight">Advanced Analytics</h2>
+              <p class="mt-2 text-sm leading-relaxed text-[var(--p-text-muted-color)]">Prévia de uma leitura mais profunda, com tendências e comparações do período.</p>
+            </div>
+            <button type="button" class="analise-acao" disabled>Explorar análises <span aria-hidden="true">→</span></button>
+          </article>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="flex min-w-0 flex-col gap-4">
+    <div class="montar" style="--ordem: 4">
+    <p-card class="molde" aria-hidden="true">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <p-skeleton width="7rem" height="1rem" />
+        <p-skeleton width="6rem" height="1.25rem" />
+      </div>
+      <p-skeleton width="100%" height="20rem" />
+    </p-card>
+    @if (resumo()) {
+    <p-card class="peca painel-cartoes">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <svg data-p-icon="credit-card" class="size-4" aria-hidden="true"></svg>
+          <h2 class="text-base font-semibold">Meu cartão</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <p class="text-base font-semibold" aria-label="Soma dos cartões" appValorContado [valor]="somaCartoes()" [atraso]="480"></p>
+          <button pButton type="button" [outlined]="true" (click)="abrirInclusao()">
+            <svg data-p-icon="plus" pButtonIcon aria-hidden="true"></svg>
+          </button>
+        </div>
+      </div>
+      <div class="baralho">
+        <div class="pilha">
+          @for (cartao of cartoes(); track cartao.id; let i = $index) {
+            <article
+              class="cartao-fisico"
+              [attr.data-camada]="camada(i)"
+              [attr.data-papel]="papel(i)"
+              [style.--cor]="cartao.cor"
+              [style.--tinta]="cartao.tinta"
+              [attr.aria-hidden]="camada(i) !== 0"
+            >
+              <div>
+                <p class="text-sm font-semibold">{{ cartao.nome }}</p>
+                <p class="mt-2 truncate text-xs tracking-[0.08em]">{{ cartao.numero }}</p>
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <p class="text-[0.7rem] leading-tight">
+                  Saldo
+                  <span appValorContado class="mt-0.5 block text-sm font-semibold" [valor]="saldoDo(cartao)" [atraso]="480"></span>
+                </p>
+                <p class="text-[0.7rem] leading-tight">Validade <span class="mt-0.5 block text-xs font-semibold">{{ cartao.validade }}</span></p>
+              </div>
+            </article>
+          }
+        </div>
+      </div>
+      <div class="mt-2 flex items-center justify-center gap-3">
+        <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Cartão anterior" [disabled]="!!sentido()" (click)="anterior()">
+          <svg data-p-icon="chevron-left" pButtonIcon aria-hidden="true"></svg>
+        </button>
+        @for (cartao of cartoes(); track cartao.id; let i = $index) {
+          <button type="button" class="bolinha" [attr.aria-current]="i === frente() ? 'true' : null" [attr.aria-label]="cartao.nome" (click)="irPara(i)"></button>
+        }
+        <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Próximo cartão" [disabled]="!!sentido()" (click)="proximo()">
+          <svg data-p-icon="chevron-right" pButtonIcon aria-hidden="true"></svg>
+        </button>
+      </div>
+    </p-card>
+    }
+    </div>
+
+    @if (incluindo()) {
+      <p-dialog
+        header="Adicionar cartão"
+        [visible]="true"
+        [modal]="true"
+        [draggable]="false"
+        [resizable]="false"
+        [closable]="true"
+        appendTo="body"
+        [style]="{ width: 'min(24rem, calc(100vw - 2rem))' }"
+        (visibleChange)="fecharInclusao($event)"
+      >
+        <form class="flex flex-col gap-4" (submit)="confirmarCartao($event)">
+          <div class="flex flex-col gap-1 text-sm">
+            <label for="cartao-nome">Nome no cartão</label>
+            <input id="cartao-nome" pInputText class="w-full" name="nome" [ngModel]="nomeNovo()" (ngModelChange)="nomeNovo.set($event)" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button pButton type="button" [outlined]="true" (click)="incluindo.set(false)"><span pButtonLabel>Cancelar</span></button>
+            <button pButton type="submit" [disabled]="!nomeNovo().trim()"><span pButtonLabel>Adicionar</span></button>
+          </div>
+        </form>
+      </p-dialog>
+    }
+
+    <div class="montar" style="--ordem: 7">
+    <p-card class="molde" aria-hidden="true">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p-skeleton width="6.5rem" height="1.25rem" />
+        <div class="flex flex-wrap items-center gap-2">
+          <p-skeleton width="4.5rem" height="2.25rem" borderRadius="var(--p-content-border-radius)" />
+          <p-skeleton width="6.75rem" height="2.25rem" borderRadius="var(--p-content-border-radius)" />
+        </div>
+      </div>
+      <ul class="flex flex-col gap-4">
+        @for (largura of faixasEsqueleto; track largura) {
+          <li>
+            <div class="mb-2">
+              <p-skeleton [width]="largura" height="0.875rem" />
+            </div>
+            <p-skeleton width="100%" height="1.125rem" borderRadius="var(--p-progressbar-border-radius)" />
+          </li>
+        }
+      </ul>
+    </p-card>
+    @if (resumo()) {
+    <p-card class="peca">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-semibold">Categorias</h2>
+          @if (exemploCategorias()) {
+            <p-tag value="Exemplo" severity="secondary" />
+          }
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <p-selectbutton
+            aria-label="Medida das categorias"
+            [options]="modos"
+            optionLabel="rotulo"
+            optionValue="codigo"
+            [allowEmpty]="false"
+            [ngModel]="modo()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="modo.set($event)"
+          />
+          <p-select
+            ariaLabel="Filtrar categoria"
+            [options]="filtrosCategoria()"
+            optionLabel="rotulo"
+            optionValue="codigo"
+            appendTo="body"
+            [ngModel]="categoria()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="categoria.set($event)"
+          />
+        </div>
+      </div>
+      <ul class="flex flex-col gap-4" aria-label="Categorias">
+        @for (item of categoriasVisiveis(); track item.code; let indice = $index) {
+          <li class="linha-categoria" [class.listada]="indice < categoriasLiberadas()">
+            <div class="mb-2 flex items-center justify-between gap-3 text-sm">
+              <span>{{ item.name }} {{ modo() === 'valor' ? real(item.amount) : percentual(item.percentage) }}</span>
+            </div>
+            <p-progressbar [value]="indice < categoriasLiberadas() ? medida(item) : 0" [showValue]="false" />
+          </li>
+        }
+      </ul>
+    </p-card>
+    }
+    </div>
+  </div>
+</div>

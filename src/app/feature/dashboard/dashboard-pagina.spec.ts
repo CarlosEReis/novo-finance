@@ -1,0 +1,129 @@
+import { HttpTestingController } from '@angular/common/http/testing';
+import { expect } from 'vitest';
+import { botao, iniciar, texto } from '../../testes/apoio';
+import { RESUMO_VAZIO } from '../../testes/apoio';
+
+async function conter(trecho: string): Promise<void> {
+  const limite = Date.now() + 2500;
+  while (!texto().includes(trecho) && Date.now() < limite) {
+    await new Promise((resolver) => setTimeout(resolver, 40));
+  }
+  expect(texto()).toContain(trecho);
+}
+
+function liberarLancamentos(http: HttpTestingController): void {
+  for (const pedido of http.match((requisicao) => requisicao.url.includes('/api/transactions'))) {
+    if (!pedido.cancelled) {
+      pedido.flush({ content: [], page: 0, size: 20, totalElements: 0 });
+    }
+  }
+}
+
+describe('DashboardPagina', () => {
+  describe('período padrão', () => {
+    it('usa fevereiro de 2026 em São Paulo quando o relógio UTC já é março', async () => {
+      const { http } = await iniciar('/dashboard', () => new Date('2026-03-01T02:30:00Z'));
+      const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
+
+      expect(resumo.request.params.get('from')).toBe('2026-02-01');
+      expect(resumo.request.params.get('to')).toBe('2026-02-28');
+      expect((document.querySelector('p-datepicker input') as HTMLInputElement).value).toBe('01/02/2026 - 28/02/2026');
+      expect(botao(document.body, 'Mensal').getAttribute('aria-pressed')).toBe('true');
+
+      resumo.flush(RESUMO_VAZIO);
+      liberarLancamentos(http);
+    });
+
+    it('pede a semana e o ano pelos agrupamentos', async () => {
+      const { harness, http } = await iniciar('/dashboard', () => new Date('2026-03-01T02:30:00Z'));
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarLancamentos(http);
+      await harness.fixture.whenStable();
+
+      botao(document.body, 'Semanal').click();
+      const semana = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
+      expect(semana.request.params.get('from')).toBe('2026-02-23');
+      expect(semana.request.params.get('to')).toBe('2026-03-01');
+      semana.flush(RESUMO_VAZIO);
+      liberarLancamentos(http);
+      await harness.fixture.whenStable();
+
+      botao(document.body, 'Anual').click();
+      const ano = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
+      expect(ano.request.params.get('from')).toBe('2026-01-01');
+      expect(ano.request.params.get('to')).toBe('2026-12-31');
+      ano.flush(RESUMO_VAZIO);
+      liberarLancamentos(http);
+    });
+  });
+
+  describe('esqueleto', () => {
+    it('mostra os cartões em esqueleto até o resumo chegar', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+
+      expect(document.querySelectorAll('p-skeleton').length).toBeGreaterThan(0);
+      expect(document.querySelector('.peca')).toBeNull();
+      expect(texto()).not.toContain('Entradas R$');
+
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarLancamentos(http);
+      await harness.fixture.whenStable();
+
+      expect(document.querySelectorAll('.peca').length).toBe(8);
+      await conter('Saldo R$ 0,00');
+    });
+  });
+
+  describe('resumo formatado', () => {
+    it('mostra os totais do exemplo e Moradia 100,00%', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
+      resumo.flush({
+        deposit: '5000.00',
+        expense: '2000.00',
+        investment: '500.00',
+        balance: '2500.00',
+        toPay: '300.00',
+        toReceive: '0.00',
+        categories: [{ code: 'HOUSING', name: 'Moradia', amount: '2000.00', percentage: '100.00' }],
+      });
+      liberarLancamentos(http);
+      await harness.fixture.whenStable();
+
+      expect(texto()).toContain('Dashboard');
+      await conter('Entradas R$ 5.000,00');
+      await conter('Despesas R$ 2.000,00');
+      await conter('Investimentos R$ 500,00');
+      await conter('Saldo R$ 2.500,00');
+      await conter('A pagar R$ 300,00');
+      await conter('A receber R$ 0,00');
+      expect(texto()).toContain('Moradia 100,00%');
+      expect(texto()).toContain('Histórico');
+      expect(document.querySelector('table')).toBeTruthy();
+    });
+
+    it('mostra o total a revisar', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
+      resumo.flush({ ...RESUMO_VAZIO, toReview: '100.00' });
+      liberarLancamentos(http);
+      await harness.fixture.whenStable();
+
+      await conter('A revisar R$ 100,00');
+      await conter('Saldo R$ 0,00');
+    });
+  });
+
+  describe('falha do período', () => {
+    it('mostra o erro e mantém o controle de período', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
+      resumo.flush({ title: 'falha' }, { status: 500, statusText: 'Error' });
+      liberarLancamentos(http);
+      await harness.fixture.whenStable();
+
+      expect(texto()).toContain('Não foi possível carregar o período.');
+      expect(document.querySelectorAll('p-datepicker input').length).toBe(1);
+    });
+  });
+});
