@@ -195,7 +195,7 @@ export class LancamentosPagina {
       id: '',
       name: '',
       amount: '',
-      type: 'EXPENSE',
+      type: 'DESPESA',
       categoryCode: this.categoriasConhecidas?.[0]?.code ?? 'HOUSING',
       occurredOn: this.periodo().from,
       status: 'PAGO',

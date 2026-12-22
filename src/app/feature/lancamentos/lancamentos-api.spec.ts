@@ -7,7 +7,7 @@ describe('LancamentosApi', () => {
   const requisicao: RequestLancamento = {
     name: 'Aluguel',
     amount: '10.00',
-    type: 'EXPENSE',
+    type: 'DESPESA',
     categoryCode: 'HOUSING',
     occurredOn: '2026-11-01',
     status: 'PAGO',

@@ -105,7 +105,7 @@ const LANCAMENTOS_EXEMPLO: ResponseLancamento[] = [
     id: 'exemplo-salario',
     name: 'Salário',
     amount: '5000.00',
-    type: 'DEPOSIT',
+    type: 'DEPOSITO',
     categoryCode: 'SALARY',
     categoryName: 'Salário',
     occurredOn: '2026-02-05',
@@ -115,7 +115,7 @@ const LANCAMENTOS_EXEMPLO: ResponseLancamento[] = [
     id: 'exemplo-mercado',
     name: 'Mercado',
     amount: '320.00',
-    type: 'EXPENSE',
+    type: 'DESPESA',
     categoryCode: 'FOOD',
     categoryName: 'Alimentação',
     occurredOn: '2026-02-08',
@@ -125,7 +125,7 @@ const LANCAMENTOS_EXEMPLO: ResponseLancamento[] = [
     id: 'exemplo-aluguel',
     name: 'Aluguel',
     amount: '1800.00',
-    type: 'EXPENSE',
+    type: 'DESPESA',
     categoryCode: 'HOUSING',
     categoryName: 'Moradia',
     occurredOn: '2026-02-10',
@@ -538,9 +538,9 @@ export class PainelDashboard {
   ];
   protected readonly tipos = [
     { codigo: 'TODOS', rotulo: 'Todos os tipos' },
-    { codigo: 'DEPOSIT', rotulo: 'Entrada' },
-    { codigo: 'EXPENSE', rotulo: 'Despesa' },
-    { codigo: 'INVESTMENT', rotulo: 'Investimento' },
+    { codigo: 'DEPOSITO', rotulo: 'Entrada' },
+    { codigo: 'DESPESA', rotulo: 'Despesa' },
+    { codigo: 'INVESTIMENTO', rotulo: 'Investimento' },
   ];
   protected readonly cartoes = signal<CartaoPainel[]>(CARTOES_INICIAIS);
   protected readonly frente = signal(0);

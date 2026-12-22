@@ -20,9 +20,9 @@ export class DialogoLancamento {
       return 'Editar lançamento';
     }
     switch (this.tipo()) {
-      case 'DEPOSIT':
+      case 'DEPOSITO':
         return 'Nova entrada';
-      case 'INVESTMENT':
+      case 'INVESTIMENTO':
         return 'Novo investimento';
       default:
         return 'Nova despesa';
@@ -30,9 +30,9 @@ export class DialogoLancamento {
   });
   protected readonly corDoTitulo = computed(() => {
     switch (this.tipo()) {
-      case 'DEPOSIT':
+      case 'DEPOSITO':
         return 'text-[var(--p-primary-color)]';
-      case 'INVESTMENT':
+      case 'INVESTIMENTO':
         return 'text-blue-500';
       default:
         return 'text-red-500';

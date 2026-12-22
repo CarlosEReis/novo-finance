@@ -39,9 +39,9 @@ export function formatarPercentual(valor: string): string {
 }
 
 export const ROTULO_TIPO: Record<string, string> = {
-  DEPOSIT: 'Entrada',
-  EXPENSE: 'Despesa',
-  INVESTMENT: 'Investimento',
+  DEPOSITO: 'Entrada',
+  DESPESA: 'Despesa',
+  INVESTIMENTO: 'Investimento',
 };
 
 export const ROTULO_STATUS: Record<string, string> = {

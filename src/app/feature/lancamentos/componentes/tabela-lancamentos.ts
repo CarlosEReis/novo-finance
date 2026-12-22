@@ -30,10 +30,10 @@ export class TabelaLancamentos {
   protected readonly dia = formatarDia;
 
   protected severidade(tipo: string): TagSeverity {
-    if (tipo === 'DEPOSIT') {
+    if (tipo === 'DEPOSITO') {
       return 'success';
     }
-    if (tipo === 'EXPENSE') {
+    if (tipo === 'DESPESA') {
       return 'danger';
     }
     return 'info';

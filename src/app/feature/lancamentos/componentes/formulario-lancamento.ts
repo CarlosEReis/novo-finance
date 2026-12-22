@@ -36,9 +36,9 @@ export class FormularioLancamento {
   readonly formulario = form(this.modelo);
 
   protected readonly tipos = [
-    { codigo: 'DEPOSIT', rotulo: 'Entrada', cor: 'success' },
-    { codigo: 'EXPENSE', rotulo: 'Despesa', cor: 'danger' },
-    { codigo: 'INVESTMENT', rotulo: 'Investimento', cor: 'info' },
+    { codigo: 'DEPOSITO', rotulo: 'Entrada', cor: 'success' },
+    { codigo: 'DESPESA', rotulo: 'Despesa', cor: 'danger' },
+    { codigo: 'INVESTIMENTO', rotulo: 'Investimento', cor: 'info' },
   ];
   protected readonly agendas = [
     { codigo: 'UNICO', rotulo: 'Único' },
