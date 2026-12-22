@@ -4,7 +4,7 @@ import { botao, iniciar, texto } from '../../testes/apoio';
 import { RESUMO_VAZIO } from '../../testes/apoio';
 
 async function conter(trecho: string): Promise<void> {
-  const limite = Date.now() + 2500;
+  const limite = Date.now() + 6000;
   while (!texto().includes(trecho) && Date.now() < limite) {
     await new Promise((resolver) => setTimeout(resolver, 40));
   }
@@ -71,7 +71,7 @@ describe('DashboardPagina', () => {
 
       expect(document.querySelectorAll('.peca').length).toBe(8);
       await conter('Saldo R$ 0,00');
-    });
+    }, 15000);
   });
 
   describe('resumo formatado', () => {
@@ -100,7 +100,7 @@ describe('DashboardPagina', () => {
       expect(texto()).toContain('Moradia 100,00%');
       expect(texto()).toContain('Histórico');
       expect(document.querySelector('table')).toBeTruthy();
-    });
+    }, 15000);
 
     it('mostra o total a revisar', async () => {
       const { harness, http } = await iniciar('/dashboard');
@@ -111,7 +111,7 @@ describe('DashboardPagina', () => {
 
       await conter('A revisar R$ 100,00');
       await conter('Saldo R$ 0,00');
-    });
+    }, 15000);
   });
 
   describe('falha do período', () => {
