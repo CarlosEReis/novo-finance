@@ -1,5 +1,5 @@
 export const environment = {
-  origemApi: 'http://localhost:8080',
+  origemApi: 'https://api-finance.er7.online',
   auth0: {
     dominio: 'er7dev.us.auth0.com',
     clienteId: 'ATersF7YH3LmlB75jvEUKNNqNtcrUQkO',
