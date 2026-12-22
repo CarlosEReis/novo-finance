@@ -146,7 +146,6 @@ describe('LancamentosPagina', () => {
       preencherMes(http);
       await harness.fixture.whenStable();
 
-      document.cookie = 'XSRF-TOKEN=token-do-mes';
       botao(document.body, 'Novo lançamento').click();
       await harness.fixture.whenStable();
       const form = botao(document.body, 'Adicionar').closest('form')!;
@@ -159,7 +158,7 @@ describe('LancamentosPagina', () => {
       botao(form, 'Adicionar').click();
 
       const criado = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/transactions'));
-      expect(criado.request.headers.get('X-XSRF-TOKEN')).toBe('token-do-mes');
+      expect(criado.request.headers.get('Authorization')).toBe('Bearer token-teste');
       expect(criado.request.body).toEqual({
         name: 'Aluguel',
         amount: '2000.00',
@@ -480,8 +479,6 @@ describe('LancamentosPagina', () => {
       const { harness, http } = await iniciar('/', () => new Date('2026-11-08T15:00:00Z'));
       preencherMes(http);
       await harness.fixture.whenStable();
-      document.cookie = 'XSRF-TOKEN=token-do-mes';
-
       botao(document.body, 'Novo lançamento').click();
       await harness.fixture.whenStable();
       const form = botao(document.body, 'Adicionar').closest('form')!;
@@ -592,22 +589,17 @@ describe('LancamentosPagina', () => {
       await harness.fixture.whenStable();
 
       botao(document.body, 'Sair').click();
-      const saida = http.expectOne((requisicao) => requisicao.method === 'DELETE' && requisicao.url.endsWith('/api/sessions'));
-      saida.flush(null, { status: 204, statusText: 'No Content' });
       await harness.fixture.whenStable();
 
+      expect(texto()).toContain('Entrar');
+      expect(texto()).toContain('Auth0');
+
       await harness.navigateByUrl('/');
-      const lista = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/transactions'));
-      lista.flush({ title: 'Autenticação necessária' }, { status: 401, statusText: 'Unauthorized' });
-      for (const requisicao of http.match(() => true)) {
-        if (!requisicao.cancelled) {
-          requisicao.flush({ title: 'Autenticação necessária' }, { status: 401, statusText: 'Unauthorized' });
-        }
-      }
       await harness.fixture.whenStable();
 
       expect(texto()).toContain('Entrar');
       expect(texto()).not.toContain('Nenhum lançamento neste período.');
+      http.verify();
     });
   });
 });

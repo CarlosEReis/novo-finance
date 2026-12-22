@@ -23,9 +23,6 @@ export class Cabecalho {
   }
 
   protected sair(): void {
-    this.api.sair().subscribe({
-      next: () => void this.roteador.navigateByUrl('/entrar'),
-      error: () => void this.roteador.navigateByUrl('/entrar'),
-    });
+    void this.api.sair().finally(() => this.roteador.navigateByUrl('/entrar'));
   }
 }

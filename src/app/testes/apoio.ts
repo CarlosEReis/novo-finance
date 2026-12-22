@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { appConfig } from '../app.config';
 import { RELOGIO } from '../core/relogio';
+import { CLIENTE_AUTH0, type ClienteAuth0 } from '../feature/auth/auth-api';
 
 if (typeof Element !== 'undefined' && typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => undefined;
@@ -44,11 +45,54 @@ export const RESUMO_VAZIO = {
   categories: [],
 };
 
-export async function iniciar(url: string, relogio?: () => Date) {
+export class ClienteAuthTeste implements ClienteAuth0 {
+  destinos: string[] = [];
+  saidas = 0;
+  falha = false;
+
+  constructor(private sessao: boolean) {}
+
+  entrar(destino: string): Promise<void> {
+    this.destinos.push(destino);
+    if (this.falha) {
+      return Promise.reject(new Error('auth0'));
+    }
+    return Promise.resolve();
+  }
+
+  sair(): Promise<void> {
+    this.saidas += 1;
+    this.sessao = false;
+    return Promise.resolve();
+  }
+
+  autenticado(): Promise<boolean> {
+    return Promise.resolve(this.sessao);
+  }
+
+  preparar(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  tokenAtual(): string | null {
+    return this.sessao ? 'token-teste' : null;
+  }
+
+  tokenIdAtual(): string | null {
+    return null;
+  }
+
+  tratarRetorno(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
+}
+
+export async function iniciar(url: string, relogio?: () => Date, autenticado = true) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       ...appConfig.providers,
+      { provide: CLIENTE_AUTH0, useValue: new ClienteAuthTeste(autenticado) },
       provideHttpClientTesting(),
       ...(relogio ? [{ provide: RELOGIO, useValue: relogio }] : []),
     ],

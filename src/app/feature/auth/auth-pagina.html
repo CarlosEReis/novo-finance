@@ -1,9 +1,10 @@
 <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 bg-[var(--p-surface-50)] p-4 text-[var(--p-text-color)] escuro:bg-[var(--p-surface-950)]">
-  @if (mostrandoCadastro()) {
-    <app-form-cadastro [erro]="erroCadastro()" (enviado)="cadastrar($event)" />
-    <button pButton type="button" [link]="true" (click)="mostrarLogin()"><span pButtonLabel>Entrar</span></button>
-  } @else {
-    <app-form-login [erro]="erroEntrada()" (enviado)="entrar($event)" />
-    <button pButton type="button" [link]="true" (click)="mostrarCadastro()"><span pButtonLabel>Criar conta</span></button>
-  }
+  <form class="flex flex-col gap-3" (submit)="entrar($event)">
+    <h1 class="text-2xl font-semibold">Entrar</h1>
+    <p class="text-sm">Use sua conta Auth0 para acessar os lançamentos.</p>
+    <button pButton class="w-full" type="submit"><span pButtonLabel>Entrar</span></button>
+    @if (erro()) {
+      <p-message severity="error" role="alert">{{ erro() }}</p-message>
+    }
+  </form>
 </main>

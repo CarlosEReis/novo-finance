@@ -1,13 +1,13 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideRouter, Router } from '@angular/router';
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 import { providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
 import { credenciais } from './core/credenciais';
-import { csrfDaApi } from './core/csrf';
 import { TRADUCAO_PRIMENG } from './core/traducao-primeng';
+import { AuthApi } from './feature/auth/auth-api';
 
 const Tema = definePreset(Aura, {
   semantic: {
@@ -72,7 +72,16 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([credenciais, csrfDaApi]), withXsrfConfiguration({})),
+    provideAppInitializer(async () => {
+      const auth = inject(AuthApi);
+      const roteador = inject(Router);
+      const destino = await auth.tratarRetorno();
+      await auth.preparar();
+      if (destino) {
+        await roteador.navigateByUrl(destino);
+      }
+    }),
+    provideHttpClient(withInterceptors([credenciais])),
     providePrimeNG({
       translation: TRADUCAO_PRIMENG,
       theme: {
@@ -85,6 +94,7 @@ export const appConfig: ApplicationConfig = {
           },
         },
       },
+      license: 'eyJpZCI6ImZhNTE4ODBjLTZmYjgtNDgwYy05NWRjLWRlZjUwOTRmZTc4MiIsInByb2R1Y3QiOiJwcmltZXVpIiwidGllciI6ImNvbW11bml0eSIsInR5cGUiOiJkZXYiLCJpYXQiOjE3ODI4Njg3MzcsImV4cCI6MTgxNDQwNDczN30.eum715FOi634PRZySq0JL5fouTEx71uPyeogaqxhd1EITgx1gZuGmlWpr0T5HV3XnhB3pVPTxjkMt5xs7YV2Dg',
     }),
   ],
 };

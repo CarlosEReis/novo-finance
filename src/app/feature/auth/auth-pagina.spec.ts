@@ -1,75 +1,38 @@
-import { RESUMO_VAZIO, botao, formularioDoBotao, iniciar, preencher, preencherMes, texto } from '../../testes/apoio';
+import { botao, ClienteAuthTeste, iniciar, texto } from '../../testes/apoio';
+import { TestBed } from '@angular/core/testing';
+import { CLIENTE_AUTH0 } from './auth-api';
 
 describe('AuthPagina', () => {
-  describe('criar conta', () => {
-    it('abre a listagem vazia', async () => {
-      const { harness, http } = await iniciar('/entrar');
-      expect(document.querySelectorAll('form')).toHaveLength(1);
-      botao(document.body, 'Criar conta').click();
-      await harness.fixture.whenStable();
-      expect(document.querySelectorAll('form')).toHaveLength(1);
+  function cliente(): ClienteAuthTeste {
+    return TestBed.inject(CLIENTE_AUTH0) as ClienteAuthTeste;
+  }
 
-      const formulario = formularioDoBotao(document.body, 'Criar conta');
-      preencher(formulario.querySelectorAll('input')[0] as HTMLInputElement, 'ana@example.com');
-      preencher(formulario.querySelectorAll('input')[1] as HTMLInputElement, 'senha1234');
-      botao(formulario, 'Criar conta').click();
+  it('mostra só o acesso pelo Auth0', async () => {
+    await iniciar('/entrar', undefined, false);
 
-      const criada = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/users'));
-      expect(criada.request.body).toEqual({ email: 'ana@example.com', password: 'senha1234' });
-      criada.flush({ id: '8d0b7b0e-6c1a-4c3e-9f0a-1b2c3d4e5f60', email: 'ana@example.com' }, { status: 201, statusText: 'Created' });
-      await harness.fixture.whenStable();
-      preencherMes(http);
-      await harness.fixture.whenStable();
-
-      expect(texto()).toContain('Nenhum lançamento neste período.');
-      expect(texto()).toContain('Lançamentos');
-    });
+    expect(document.querySelector('input')).toBeNull();
+    expect(texto()).toContain('Use sua conta Auth0 para acessar os lançamentos.');
+    expect(texto()).toContain('Entrar');
   });
 
-  describe('entrar', () => {
-    it('mostra o dashboard quando a senha está certa', async () => {
-      const { harness, http } = await iniciar('/entrar');
-      expect(document.querySelectorAll('h1').length).toBe(1);
-      expect(texto()).toContain('Entrar');
-      const formulario = formularioDoBotao(document.body, 'Entrar');
-      preencher(formulario.querySelectorAll('input')[0] as HTMLInputElement, 'ana@example.com');
-      preencher(formulario.querySelectorAll('input')[1] as HTMLInputElement, 'senha1234');
-      botao(formulario, 'Entrar').click();
+  it('pede o login do Auth0', async () => {
+    const { harness } = await iniciar('/entrar', undefined, false);
 
-      const sessao = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/sessions'));
-      sessao.flush(null, { status: 200, statusText: 'OK' });
-      await harness.fixture.whenStable();
-      const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
-      resumo.flush(RESUMO_VAZIO);
-      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/transactions')).flush({
-        content: [],
-        page: 0,
-        size: 20,
-        totalElements: 0,
-      });
-      await harness.fixture.whenStable();
+    botao(document.body, 'Entrar').click();
+    await harness.fixture.whenStable();
 
-      expect(texto()).toContain('Dashboard');
-      expect(texto()).toContain('Saldo R$ 0,00');
-      expect(texto()).toContain('Sair');
-      expect(texto()).not.toContain('Credenciais inválidas');
-      expect(texto()).not.toContain('Nenhum lançamento neste período.');
-    });
+    expect(cliente().destinos).toEqual(['/dashboard']);
+    expect(texto()).not.toContain('Não foi possível abrir o Auth0');
+  });
 
-    it('permanece no login e mostra credenciais inválidas', async () => {
-      const { harness, http } = await iniciar('/entrar');
-      const formulario = formularioDoBotao(document.body, 'Entrar');
-      preencher(formulario.querySelectorAll('input')[0] as HTMLInputElement, 'ana@example.com');
-      preencher(formulario.querySelectorAll('input')[1] as HTMLInputElement, 'errada123');
-      botao(formulario, 'Entrar').click();
+  it('permanece na página quando o Auth0 não abre', async () => {
+    const { harness } = await iniciar('/entrar', undefined, false);
+    cliente().falha = true;
 
-      const sessao = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/sessions'));
-      sessao.flush({ title: 'Credenciais inválidas' }, { status: 401, statusText: 'Unauthorized' });
-      await harness.fixture.whenStable();
+    botao(document.body, 'Entrar').click();
+    await harness.fixture.whenStable();
 
-      expect(texto()).toContain('Credenciais inválidas');
-      expect(texto()).toContain('Entrar');
-      expect(texto()).not.toContain('Nenhum lançamento neste período.');
-    });
+    expect(texto()).toContain('Não foi possível abrir o Auth0');
+    expect(texto()).toContain('Entrar');
   });
 });

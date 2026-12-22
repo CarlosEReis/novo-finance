@@ -1,47 +1,21 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
 import { ButtonDirective, ButtonLabel } from 'primeng/button';
-import { tituloDoProblema } from '../../core/problema';
+import { Message } from 'primeng/message';
 import { AuthApi } from './auth-api';
-import { FormCadastro } from './componentes/form-cadastro';
-import { FormLogin } from './componentes/form-login';
 
 @Component({
   selector: 'app-auth-pagina',
-  imports: [FormCadastro, FormLogin, ButtonDirective, ButtonLabel],
+  imports: [ButtonDirective, ButtonLabel, Message],
   templateUrl: './auth-pagina.html',
 })
 export class AuthPagina {
   private readonly api = inject(AuthApi);
-  private readonly roteador = inject(Router);
 
-  readonly mostrandoCadastro = signal(false);
-  readonly erroCadastro = signal('');
-  readonly erroEntrada = signal('');
+  protected readonly erro = signal('');
 
-  protected mostrarCadastro(): void {
-    this.erroEntrada.set('');
-    this.mostrandoCadastro.set(true);
-  }
-
-  protected mostrarLogin(): void {
-    this.erroCadastro.set('');
-    this.mostrandoCadastro.set(false);
-  }
-
-  protected cadastrar(credenciais: { email: string; senha: string }): void {
-    this.erroCadastro.set('');
-    this.api.cadastrar(credenciais.email, credenciais.senha).subscribe({
-      next: () => void this.roteador.navigateByUrl('/'),
-      error: (erro: unknown) => this.erroCadastro.set(tituloDoProblema(erro)),
-    });
-  }
-
-  protected entrar(credenciais: { email: string; senha: string }): void {
-    this.erroEntrada.set('');
-    this.api.entrar(credenciais.email, credenciais.senha).subscribe({
-      next: () => void this.roteador.navigateByUrl('/dashboard'),
-      error: (erro: unknown) => this.erroEntrada.set(tituloDoProblema(erro)),
-    });
+  protected entrar(evento: Event): void {
+    evento.preventDefault();
+    this.erro.set('');
+    void this.api.entrar().catch(() => this.erro.set('Não foi possível abrir o Auth0'));
   }
 }

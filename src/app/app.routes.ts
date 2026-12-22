@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { exigeAuth } from './core/exige-auth';
 
 export const routes: Routes = [
   {
@@ -7,6 +8,7 @@ export const routes: Routes = [
   },
   {
     path: '',
+    canActivate: [exigeAuth],
     loadComponent: () => import('./layout/layout-principal').then((modulo) => modulo.LayoutPrincipal),
     children: [
       {
