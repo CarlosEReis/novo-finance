@@ -11,11 +11,33 @@ async function conter(trecho: string): Promise<void> {
   expect(texto()).toContain(trecho);
 }
 
-function liberarLancamentos(http: HttpTestingController): void {
+function liberarLancamentos(
+  http: HttpTestingController,
+  pagina: { content: unknown[]; page: number; size: number; totalElements: number } = {
+    content: [],
+    page: 0,
+    size: 20,
+    totalElements: 0,
+  },
+): void {
   for (const pedido of http.match((requisicao) => requisicao.url.includes('/api/transactions'))) {
     if (!pedido.cancelled) {
-      pedido.flush({ content: [], page: 0, size: 20, totalElements: 0 });
+      pedido.flush(pagina);
     }
+  }
+}
+
+function liberarFluxo(
+  http: HttpTestingController,
+  mensal: object[] = [],
+  anual: object[] = [],
+): void {
+  for (const pedido of http.match((requisicao) => requisicao.url.includes('/api/cash-flow'))) {
+    if (pedido.cancelled) {
+      continue;
+    }
+    const agrupamento = pedido.request.params.get('group');
+    pedido.flush({ group: agrupamento, buckets: agrupamento === 'YEAR' ? anual : mensal });
   }
 }
 
@@ -27,16 +49,29 @@ describe('DashboardPagina', () => {
 
       expect(resumo.request.params.get('from')).toBe('2026-02-01');
       expect(resumo.request.params.get('to')).toBe('2026-02-28');
+      const fluxoMensal = http.expectOne(
+        (requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/cash-flow') && requisicao.params.get('group') === 'MONTH',
+      );
+      const fluxoAnual = http.expectOne(
+        (requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/cash-flow') && requisicao.params.get('group') === 'YEAR',
+      );
+      expect(fluxoMensal.request.params.get('from')).toBe('2026-01-01');
+      expect(fluxoMensal.request.params.get('to')).toBe('2026-12-31');
+      expect(fluxoAnual.request.params.get('from')).toBe('2022-01-01');
+      expect(fluxoAnual.request.params.get('to')).toBe('2026-12-31');
       expect((document.querySelector('p-datepicker input') as HTMLInputElement).value).toBe('01/02/2026 - 28/02/2026');
       expect(botao(document.body, 'Mensal').getAttribute('aria-pressed')).toBe('true');
 
       resumo.flush(RESUMO_VAZIO);
+      fluxoMensal.flush({ group: 'MONTH', buckets: [] });
+      fluxoAnual.flush({ group: 'YEAR', buckets: [] });
       liberarLancamentos(http);
     });
 
     it('pede a semana e o ano pelos agrupamentos', async () => {
       const { harness, http } = await iniciar('/dashboard', () => new Date('2026-03-01T02:30:00Z'));
       http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
       liberarLancamentos(http);
       await harness.fixture.whenStable();
 
@@ -45,6 +80,7 @@ describe('DashboardPagina', () => {
       expect(semana.request.params.get('from')).toBe('2026-02-23');
       expect(semana.request.params.get('to')).toBe('2026-03-01');
       semana.flush(RESUMO_VAZIO);
+      liberarFluxo(http);
       liberarLancamentos(http);
       await harness.fixture.whenStable();
 
@@ -53,6 +89,7 @@ describe('DashboardPagina', () => {
       expect(ano.request.params.get('from')).toBe('2026-01-01');
       expect(ano.request.params.get('to')).toBe('2026-12-31');
       ano.flush(RESUMO_VAZIO);
+      liberarFluxo(http);
       liberarLancamentos(http);
     });
   });
@@ -66,6 +103,7 @@ describe('DashboardPagina', () => {
       expect(texto()).not.toContain('Entradas R$');
 
       http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
       liberarLancamentos(http);
       await harness.fixture.whenStable();
 
@@ -75,7 +113,7 @@ describe('DashboardPagina', () => {
   });
 
   describe('resumo formatado', () => {
-    it('mostra os totais do exemplo e Moradia 100,00%', async () => {
+    it('mostra os totais da API, Moradia 100,00% e o fluxo do mês', async () => {
       const { harness, http } = await iniciar('/dashboard');
       const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
       resumo.flush({
@@ -87,7 +125,28 @@ describe('DashboardPagina', () => {
         toReceive: '0.00',
         categories: [{ code: 'HOUSING', name: 'Moradia', amount: '2000.00', percentage: '100.00' }],
       });
-      liberarLancamentos(http);
+      liberarFluxo(
+        http,
+        [{ label: '2026-01', deposit: '5000.00', expense: '2000.00', investment: '500.00' }],
+        [{ label: '2026', deposit: '5000.00', expense: '2000.00', investment: '500.00' }],
+      );
+      liberarLancamentos(http, {
+        content: [
+          {
+            id: 'salario-real',
+            name: 'Salário janeiro',
+            amount: '5000.00',
+            type: 'DEPOSITO',
+            categoryCode: 'SALARY',
+            categoryName: 'Salário',
+            occurredOn: '2026-01-05',
+            status: 'PAGO',
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+      });
       await harness.fixture.whenStable();
 
       expect(texto()).toContain('Dashboard');
@@ -98,6 +157,12 @@ describe('DashboardPagina', () => {
       await conter('A pagar R$ 300,00');
       await conter('A receber R$ 0,00');
       expect(texto()).toContain('Moradia 100,00%');
+      expect(texto()).not.toContain('Alimentação 22,00%');
+      expect(texto()).not.toContain('Exemplo');
+      expect(texto()).toContain('Salário janeiro');
+      expect(texto()).not.toContain('Nubank');
+      expect(texto()).toContain('Nenhum cartão cadastrado.');
+      expect(document.querySelector('[title="Entrada 5.000, Saída 2.000, Investimento 500"]')).toBeTruthy();
       expect(texto()).toContain('Histórico');
       expect(document.querySelector('table')).toBeTruthy();
     }, 15000);
@@ -106,11 +171,14 @@ describe('DashboardPagina', () => {
       const { harness, http } = await iniciar('/dashboard');
       const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
       resumo.flush({ ...RESUMO_VAZIO, toReview: '100.00' });
+      liberarFluxo(http);
       liberarLancamentos(http);
       await harness.fixture.whenStable();
 
       await conter('A revisar R$ 100,00');
       await conter('Saldo R$ 0,00');
+      expect(texto()).toContain('Nenhuma despesa paga neste período.');
+      expect(texto()).toContain('Nenhum lançamento neste período.');
     }, 15000);
   });
 
@@ -119,6 +187,7 @@ describe('DashboardPagina', () => {
       const { harness, http } = await iniciar('/dashboard');
       const resumo = http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
       resumo.flush({ title: 'falha' }, { status: 500, statusText: 'Error' });
+      liberarFluxo(http);
       liberarLancamentos(http);
       await harness.fixture.whenStable();
 

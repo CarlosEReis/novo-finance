@@ -3,14 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { ArrowDown } from '@primeicons/angular/arrow-down';
 import { ArrowUp } from '@primeicons/angular/arrow-up';
 import { ChartBar } from '@primeicons/angular/chart-bar';
-import { ChevronLeft } from '@primeicons/angular/chevron-left';
-import { ChevronRight } from '@primeicons/angular/chevron-right';
 import { CreditCard } from '@primeicons/angular/credit-card';
-import { Plus } from '@primeicons/angular/plus';
 import { Wallet } from '@primeicons/angular/wallet';
-import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { Dialog } from 'primeng/dialog';
 import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { ProgressBar } from 'primeng/progressbar';
@@ -22,7 +17,7 @@ import { Tag } from 'primeng/tag';
 import { formatarDia, formatarPercentual, formatarReal, ROTULO_TIPO } from '../../../shared/dinheiro';
 import { ValorContado } from '../../../shared/valor-contado';
 import { ResponseLancamento } from '../../lancamentos/lancamentos-api';
-import { ResponseResumo, TotalCategoria } from '../dashboard-api';
+import { FaixaFluxo, ResponseResumo, TotalCategoria } from '../dashboard-api';
 
 interface FluxoBarra {
   rotulo: string;
@@ -31,20 +26,16 @@ interface FluxoBarra {
   investimento: number;
 }
 
-const FLUXO_MENSAL: FluxoBarra[] = [
-  { rotulo: 'Jan', entrada: 4000, saida: 3500, investimento: 2500 },
-  { rotulo: 'Fev', entrada: 9000, saida: 9000, investimento: 5000 },
-  { rotulo: 'Mar', entrada: 15000, saida: 2500, investimento: 2000 },
-  { rotulo: 'Abr', entrada: 3000, saida: 8000, investimento: 7500 },
-  { rotulo: 'Mai', entrada: 16000, saida: 3000, investimento: 2500 },
-  { rotulo: 'Jun', entrada: 8000, saida: 6000, investimento: 4000 },
-  { rotulo: 'Jul', entrada: 11000, saida: 8000, investimento: 7000 },
-  { rotulo: 'Ago', entrada: 13000, saida: 9000, investimento: 7000 },
-  { rotulo: 'Set', entrada: 16000, saida: 5000, investimento: 5000 },
-  { rotulo: 'Out', entrada: 13000, saida: 6000, investimento: 3500 },
-  { rotulo: 'Nov', entrada: 11000, saida: 8000, investimento: 7500 },
-  { rotulo: 'Dez', entrada: 5000, saida: 5000, investimento: 4000 },
-];
+const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+function barrasDe(faixas: FaixaFluxo[], visao: 'mes' | 'ano'): FluxoBarra[] {
+  return faixas.map((faixa) => ({
+    rotulo: visao === 'mes' ? MESES[Number(faixa.label.slice(5, 7)) - 1] ?? faixa.label : faixa.label,
+    entrada: Number(faixa.deposit),
+    saida: Number(faixa.expense),
+    investimento: Number(faixa.investment),
+  }));
+}
 
 function passoDoFluxo(maior: number): number {
   const bruto = maior / 6;
@@ -54,84 +45,6 @@ function passoDoFluxo(maior: number): number {
   return bonito * potencia;
 }
 
-function centavosDe(valor: string): number {
-  const negativo = valor.startsWith('-');
-  const [inteiro, fracao = '00'] = valor.replace('-', '').split('.');
-  const centavos = Number(inteiro) * 100 + Number(fracao.padEnd(2, '0').slice(0, 2));
-  return negativo ? -centavos : centavos;
-}
-
-function textoDeCentavos(centavos: number): string {
-  const negativo = centavos < 0;
-  const absoluto = Math.abs(centavos);
-  const fracao = String(absoluto % 100).padStart(2, '0');
-  return `${negativo ? '-' : ''}${Math.floor(absoluto / 100)}.${fracao}`;
-}
-
-interface CartaoPainel {
-  id: string;
-  nome: string;
-  numero: string;
-  validade: string;
-  saldo: string | null;
-  cor: string;
-  tinta: string;
-}
-
-const CARTOES_INICIAIS: CartaoPainel[] = [
-  { id: 'nubank', nome: 'Nubank', numero: '•••• •••• •••• 4418', validade: '08/29', saldo: null, cor: '#820AD1', tinta: '#ffffff' },
-  { id: 'itau', nome: 'Itaú', numero: '•••• •••• •••• 9021', validade: '12/28', saldo: '3200.00', cor: '#EC7000', tinta: '#ffffff' },
-  { id: 'bradesco', nome: 'Bradesco', numero: '•••• •••• •••• 1184', validade: '03/30', saldo: '890.00', cor: '#CC092F', tinta: '#ffffff' },
-];
-
-const FLUXO_ANUAL: FluxoBarra[] = [
-  { rotulo: '2022', entrada: 40000, saida: 25000, investimento: 15000 },
-  { rotulo: '2023', entrada: 55000, saida: 30000, investimento: 18000 },
-  { rotulo: '2024', entrada: 70000, saida: 40000, investimento: 22000 },
-  { rotulo: '2025', entrada: 65000, saida: 38000, investimento: 20000 },
-  { rotulo: '2026', entrada: 80000, saida: 45000, investimento: 25000 },
-];
-
-const CATEGORIAS_EXEMPLO: TotalCategoria[] = [
-  { code: 'HOUSING', name: 'Moradia', amount: '1800.00', percentage: '46.00' },
-  { code: 'FOOD', name: 'Alimentação', amount: '860.00', percentage: '22.00' },
-  { code: 'TRANSPORTATION', name: 'Transporte', amount: '640.00', percentage: '16.00' },
-  { code: 'ENTERTAINMENT', name: 'Lazer', amount: '420.00', percentage: '11.00' },
-  { code: 'HEALTH', name: 'Saúde', amount: '200.00', percentage: '5.00' },
-];
-
-const LANCAMENTOS_EXEMPLO: ResponseLancamento[] = [
-  {
-    id: 'exemplo-salario',
-    name: 'Salário',
-    amount: '5000.00',
-    type: 'DEPOSITO',
-    categoryCode: 'SALARY',
-    categoryName: 'Salário',
-    occurredOn: '2026-02-05',
-    status: 'PAGO',
-  },
-  {
-    id: 'exemplo-mercado',
-    name: 'Mercado',
-    amount: '320.00',
-    type: 'DESPESA',
-    categoryCode: 'FOOD',
-    categoryName: 'Alimentação',
-    occurredOn: '2026-02-08',
-    status: 'PAGO',
-  },
-  {
-    id: 'exemplo-aluguel',
-    name: 'Aluguel',
-    amount: '1800.00',
-    type: 'DESPESA',
-    categoryCode: 'HOUSING',
-    categoryName: 'Moradia',
-    occurredOn: '2026-02-10',
-    status: 'PAGAR',
-  },
-];
 
 @Component({
   selector: 'app-painel-dashboard',
@@ -146,18 +59,11 @@ const LANCAMENTOS_EXEMPLO: ResponseLancamento[] = [
     Tag,
     InputGroup,
     InputText,
-    Dialog,
-    ButtonDirective,
-    ButtonIcon,
-    ButtonLabel,
     Wallet,
     ArrowDown,
     ArrowUp,
     CreditCard,
     ChartBar,
-    Plus,
-    ChevronLeft,
-    ChevronRight,
     ValorContado,
   ],
   templateUrl: './painel-dashboard.html',
@@ -509,6 +415,8 @@ const LANCAMENTOS_EXEMPLO: ResponseLancamento[] = [
 })
 export class PainelDashboard {
   readonly resumo = input<ResponseResumo | null>(null);
+  readonly fluxoMensal = input<FaixaFluxo[]>([]);
+  readonly fluxoAnual = input<FaixaFluxo[]>([]);
   protected readonly tracosEsqueleto = [0, 1, 2, 3];
   protected readonly faixasEsqueleto = ['9.5rem', '8rem', '10.5rem', '8.75rem'];
   readonly lancamentos = input.required<ResponseLancamento[]>();
@@ -542,34 +450,7 @@ export class PainelDashboard {
     { codigo: 'DESPESA', rotulo: 'Despesa' },
     { codigo: 'INVESTIMENTO', rotulo: 'Investimento' },
   ];
-  protected readonly cartoes = signal<CartaoPainel[]>(CARTOES_INICIAIS);
-  protected readonly frente = signal(0);
-  protected readonly sentido = signal<'proximo' | 'anterior' | null>(null);
-  protected readonly incluindo = signal(false);
-  protected readonly nomeNovo = signal('');
-  private sequencia = CARTOES_INICIAIS.length;
-  private readonly origemLancamentos = computed(() => (this.lancamentos().length > 0 ? this.lancamentos() : LANCAMENTOS_EXEMPLO));
-  protected readonly exemplo = computed(() => this.lancamentos().length === 0);
-  protected readonly categorias = computed(() => {
-    const recebidas = this.resumo()?.categories ?? [];
-    if (recebidas.length === 0) {
-      return CATEGORIAS_EXEMPLO.slice(0, 4);
-    }
-    if (recebidas.length >= 4) {
-      return recebidas;
-    }
-    const completadas = [...recebidas];
-    for (const exemplo of CATEGORIAS_EXEMPLO) {
-      if (completadas.length >= 4) {
-        break;
-      }
-      if (completadas.every((item) => item.code !== exemplo.code)) {
-        completadas.push(exemplo);
-      }
-    }
-    return completadas;
-  });
-  protected readonly exemploCategorias = computed(() => (this.resumo()?.categories.length ?? 0) === 0);
+  protected readonly categorias = computed(() => this.resumo()?.categories ?? []);
   protected readonly filtrosCategoria = computed(() => [
     { codigo: 'TODAS', rotulo: 'Todas' },
     ...this.categorias().map((item) => ({ codigo: item.code, rotulo: item.name })),
@@ -581,13 +462,15 @@ export class PainelDashboard {
   protected readonly linhas = computed(() => {
     const texto = this.busca().trim().toLowerCase();
     const tipo = this.tipo();
-    return this.origemLancamentos().filter((linha) => {
+    return this.lancamentos().filter((linha) => {
       const nome = linha.name.toLowerCase().includes(texto);
       const mesmoTipo = tipo === 'TODOS' || linha.type === tipo;
       return nome && mesmoTipo;
     });
   });
-  protected readonly barras = computed(() => (this.visaoFluxo() === 'mes' ? FLUXO_MENSAL : FLUXO_ANUAL));
+  protected readonly barras = computed(() =>
+    barrasDe(this.visaoFluxo() === 'mes' ? this.fluxoMensal() : this.fluxoAnual(), this.visaoFluxo()),
+  );
 
   constructor() {
     effect((onCleanup) => {
@@ -670,127 +553,6 @@ export class PainelDashboard {
 
   protected detalheFluxo(barra: FluxoBarra): string {
     return `Entrada ${this.eixo(barra.entrada)}, Saída ${this.eixo(barra.saida)}, Investimento ${this.eixo(barra.investimento)}`;
-  }
-
-  protected saldoDo(cartao: CartaoPainel): string {
-    return cartao.saldo ?? this.resumo()?.balance ?? '0.00';
-  }
-
-  protected readonly somaCartoes = computed(() => {
-    const centavos = this.cartoes().reduce((total, cartao) => total + centavosDe(this.saldoDo(cartao)), 0);
-    return textoDeCentavos(centavos);
-  });
-
-  protected camada(indice: number): number {
-    const total = this.cartoes().length;
-    const distancia = (indice - this.frente() + total) % total;
-    return Math.min(distancia, 2);
-  }
-
-  protected papel(indice: number): string | null {
-    const sentido = this.sentido();
-    if (!sentido) {
-      return null;
-    }
-    const total = this.cartoes().length;
-    const distancia = (indice - this.frente() + total) % total;
-    if (sentido === 'proximo') {
-      if (distancia === 0) {
-        return total === 2 ? 'troca' : 'saindo';
-      }
-      if (distancia === 1) {
-        return 'entrando';
-      }
-      if (distancia === 2) {
-        return 'revelando';
-      }
-      return null;
-    }
-    if (total === 2) {
-      if (distancia === 0) {
-        return 'recuando';
-      }
-      return distancia === 1 ? 'entrando-inverso' : null;
-    }
-    if (distancia === 0) {
-      return 'recuando';
-    }
-    if (distancia === total - 1) {
-      return 'voltando';
-    }
-    return distancia === 1 ? 'afastando' : null;
-  }
-
-  protected anterior(): void {
-    this.paginar('anterior');
-  }
-
-  protected proximo(): void {
-    this.paginar('proximo');
-  }
-
-  protected irPara(indice: number): void {
-    if (this.sentido()) {
-      return;
-    }
-    this.frente.set(indice);
-  }
-
-  private paginar(sentido: 'proximo' | 'anterior'): void {
-    const total = this.cartoes().length;
-    if (total < 2 || this.sentido()) {
-      return;
-    }
-    const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduzir) {
-      this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
-      return;
-    }
-    this.sentido.set(sentido);
-    window.setTimeout(() => {
-      if (this.sentido() !== sentido) {
-        return;
-      }
-      this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
-      this.sentido.set(null);
-    }, 580);
-  }
-
-  protected abrirInclusao(): void {
-    this.nomeNovo.set('');
-    this.incluindo.set(true);
-  }
-
-  protected fecharInclusao(aberto: boolean): void {
-    if (!aberto) {
-      this.incluindo.set(false);
-    }
-  }
-
-  protected confirmarCartao(evento: Event): void {
-    evento.preventDefault();
-    const nome = this.nomeNovo().trim();
-    if (!nome) {
-      return;
-    }
-    this.sequencia += 1;
-    const grupo = String(4000 + this.sequencia).padStart(4, '0');
-    const destino = this.cartoes().length;
-    this.cartoes.update((lista) => [
-      ...lista,
-      {
-        id: `cartao-${this.sequencia}`,
-        nome,
-        numero: `${grupo} ${grupo} ${grupo} ${grupo}`,
-        validade: '12/30',
-        saldo: '0.00',
-        cor: '#65a30d',
-        tinta: '#ffffff',
-      },
-    ]);
-    this.sentido.set(null);
-    this.frente.set(destino);
-    this.incluindo.set(false);
   }
 
   protected medida(categoria: TotalCategoria): number {

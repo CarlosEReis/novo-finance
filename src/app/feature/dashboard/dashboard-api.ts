@@ -21,6 +21,18 @@ export interface ResponseResumo {
   categories: TotalCategoria[];
 }
 
+export interface FaixaFluxo {
+  label: string;
+  deposit: string;
+  expense: string;
+  investment: string;
+}
+
+export interface ResponseFluxo {
+  group: 'MONTH' | 'YEAR';
+  buckets: FaixaFluxo[];
+}
+
 @Service()
 export class DashboardApi {
   private readonly http = inject(HttpClient);
@@ -29,5 +41,10 @@ export class DashboardApi {
   resumo(de: string, ate: string): Observable<ResponseResumo> {
     const parametros = new HttpParams().set('from', de).set('to', ate);
     return this.http.get<ResponseResumo>(`${this.origem}/api/summary`, { params: parametros });
+  }
+
+  fluxo(de: string, ate: string, agrupamento: 'MONTH' | 'YEAR'): Observable<ResponseFluxo> {
+    const parametros = new HttpParams().set('from', de).set('to', ate).set('group', agrupamento);
+    return this.http.get<ResponseFluxo>(`${this.origem}/api/cash-flow`, { params: parametros });
   }
 }

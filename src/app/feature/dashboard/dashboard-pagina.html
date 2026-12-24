@@ -76,6 +76,11 @@
   @if (fase() === 'erro') {
     <p-message severity="error" role="alert">Não foi possível carregar o período.</p-message>
   } @else {
-    <app-painel-dashboard [resumo]="resumo()" [lancamentos]="lancamentos()" />
+    <app-painel-dashboard
+      [resumo]="resumo()"
+      [lancamentos]="lancamentos()"
+      [fluxoMensal]="fluxoMensal()"
+      [fluxoAnual]="fluxoAnual()"
+    />
   }
 </div>

@@ -21,7 +21,7 @@ import { LancamentosApi, ResponseLancamento } from '../lancamentos/lancamentos-a
 import { formatarDia, formatarPercentual, formatarReal, textoDaData } from '../../shared/dinheiro';
 import { TextoDigitado } from '../../shared/texto-digitado';
 import { PainelDashboard } from './componentes/painel-dashboard';
-import { DashboardApi, ResponseResumo } from './dashboard-api';
+import { DashboardApi, FaixaFluxo, ResponseResumo } from './dashboard-api';
 
 type Recorte = 'SEMANAL' | 'MENSAL' | 'ANUAL';
 
@@ -61,6 +61,8 @@ export class DashboardPagina {
   readonly intervalo = signal<Date[]>(datasDe(this.modeloPeriodo()));
   readonly recorte = signal<Recorte | null>('MENSAL');
   readonly resumo = signal<ResponseResumo | null>(null);
+  readonly fluxoMensal = signal<FaixaFluxo[]>([]);
+  readonly fluxoAnual = signal<FaixaFluxo[]>([]);
   protected readonly busca = signal('');
   readonly lancamentos = signal<ResponseLancamento[]>([]);
   readonly fase = signal<'carregando' | 'pronta' | 'erro'>('carregando');
@@ -138,16 +140,21 @@ export class DashboardPagina {
     const geracao = ++this.geracao;
     const { from, to } = this.modeloPeriodo();
     this.fase.set('carregando');
+    const ano = Number(from.slice(0, 4));
     forkJoin({
       resumo: this.api.resumo(from, to),
       pagina: this.lancamentosApi.listar(from, to, 0),
+      fluxoMensal: this.api.fluxo(`${ano}-01-01`, `${ano}-12-31`, 'MONTH'),
+      fluxoAnual: this.api.fluxo(`${ano - 4}-01-01`, `${ano}-12-31`, 'YEAR'),
     }).subscribe({
-      next: ({ resumo, pagina }) => {
+      next: ({ resumo, pagina, fluxoMensal, fluxoAnual }) => {
         if (geracao !== this.geracao) {
           return;
         }
         this.resumo.set(resumo);
         this.lancamentos.set(pagina.content);
+        this.fluxoMensal.set(fluxoMensal.buckets);
+        this.fluxoAnual.set(fluxoAnual.buckets);
         this.fase.set('pronta');
       },
       error: (erro: unknown) => {

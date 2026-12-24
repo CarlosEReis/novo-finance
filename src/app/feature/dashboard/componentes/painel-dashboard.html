@@ -120,7 +120,6 @@
           <div class="flex items-center gap-2">
             <svg data-p-icon="chart-bar" class="size-4" aria-hidden="true"></svg>
             <h2 class="text-base font-semibold">Fluxo de caixa</h2>
-            <p-tag value="Exemplo" severity="secondary" />
           </div>
           <div class="flex flex-wrap gap-4 text-xs text-[var(--p-text-muted-color)]">
             <span class="flex items-center gap-1.5"><i class="nivel-entrada inline-block size-2.5 rounded-sm" aria-hidden="true"></i> Entrada</span>
@@ -139,7 +138,7 @@
           (ngModelChange)="visaoFluxo.set($event)"
         />
       </div>
-      <div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2" role="img" aria-label="Fluxo de caixa de exemplo, com entrada, saída e investimento">
+      <div class="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-2" role="img" aria-label="Fluxo de caixa com entrada, saída e investimento">
         <div class="flex h-72 flex-col justify-between text-right text-[0.65rem] leading-none text-[var(--p-text-muted-color)]">
           @for (marca of marcasFluxo(); track marca) {
             <span>{{ eixo(marca) }}</span>
@@ -202,9 +201,6 @@
         <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex items-center gap-2">
             <h2 class="text-base font-semibold">Histórico</h2>
-            @if (exemplo()) {
-              <p-tag value="Exemplo" severity="secondary" />
-            }
           </div>
           <div class="flex flex-col gap-2 sm:flex-row">
             <p-inputgroup>
@@ -242,7 +238,7 @@
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="3">Nada encontrado nesse filtro.</td>
+              <td colspan="3">{{ lancamentos().length === 0 ? 'Nenhum lançamento neste período.' : 'Nada encontrado nesse filtro.' }}</td>
             </tr>
           </ng-template>
         </p-table>
@@ -292,78 +288,11 @@
           <svg data-p-icon="credit-card" class="size-4" aria-hidden="true"></svg>
           <h2 class="text-base font-semibold">Meu cartão</h2>
         </div>
-        <div class="flex items-center gap-3">
-          <p class="text-base font-semibold" aria-label="Soma dos cartões" appValorContado [valor]="somaCartoes()" [atraso]="480"></p>
-          <button pButton type="button" [outlined]="true" (click)="abrirInclusao()">
-            <svg data-p-icon="plus" pButtonIcon aria-hidden="true"></svg>
-          </button>
-        </div>
       </div>
-      <div class="baralho">
-        <div class="pilha">
-          @for (cartao of cartoes(); track cartao.id; let i = $index) {
-            <article
-              class="cartao-fisico"
-              [attr.data-camada]="camada(i)"
-              [attr.data-papel]="papel(i)"
-              [style.--cor]="cartao.cor"
-              [style.--tinta]="cartao.tinta"
-              [attr.aria-hidden]="camada(i) !== 0"
-            >
-              <div>
-                <p class="text-sm font-semibold">{{ cartao.nome }}</p>
-                <p class="mt-2 truncate text-xs tracking-[0.08em]">{{ cartao.numero }}</p>
-              </div>
-              <div class="flex items-end justify-between gap-2">
-                <p class="text-[0.7rem] leading-tight">
-                  Saldo
-                  <span appValorContado class="mt-0.5 block text-sm font-semibold" [valor]="saldoDo(cartao)" [atraso]="480"></span>
-                </p>
-                <p class="text-[0.7rem] leading-tight">Validade <span class="mt-0.5 block text-xs font-semibold">{{ cartao.validade }}</span></p>
-              </div>
-            </article>
-          }
-        </div>
-      </div>
-      <div class="mt-2 flex items-center justify-center gap-3">
-        <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Cartão anterior" [disabled]="!!sentido()" (click)="anterior()">
-          <svg data-p-icon="chevron-left" pButtonIcon aria-hidden="true"></svg>
-        </button>
-        @for (cartao of cartoes(); track cartao.id; let i = $index) {
-          <button type="button" class="bolinha" [attr.aria-current]="i === frente() ? 'true' : null" [attr.aria-label]="cartao.nome" (click)="irPara(i)"></button>
-        }
-        <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Próximo cartão" [disabled]="!!sentido()" (click)="proximo()">
-          <svg data-p-icon="chevron-right" pButtonIcon aria-hidden="true"></svg>
-        </button>
-      </div>
+      <p class="text-sm text-[var(--p-text-muted-color)]">Nenhum cartão cadastrado.</p>
     </p-card>
     }
     </div>
-
-    @if (incluindo()) {
-      <p-dialog
-        header="Adicionar cartão"
-        [visible]="true"
-        [modal]="true"
-        [draggable]="false"
-        [resizable]="false"
-        [closable]="true"
-        appendTo="body"
-        [style]="{ width: 'min(24rem, calc(100vw - 2rem))' }"
-        (visibleChange)="fecharInclusao($event)"
-      >
-        <form class="flex flex-col gap-4" (submit)="confirmarCartao($event)">
-          <div class="flex flex-col gap-1 text-sm">
-            <label for="cartao-nome">Nome no cartão</label>
-            <input id="cartao-nome" pInputText class="w-full" name="nome" [ngModel]="nomeNovo()" (ngModelChange)="nomeNovo.set($event)" />
-          </div>
-          <div class="flex justify-end gap-2">
-            <button pButton type="button" [outlined]="true" (click)="incluindo.set(false)"><span pButtonLabel>Cancelar</span></button>
-            <button pButton type="submit" [disabled]="!nomeNovo().trim()"><span pButtonLabel>Adicionar</span></button>
-          </div>
-        </form>
-      </p-dialog>
-    }
 
     <div class="montar" style="--ordem: 7">
     <p-card class="molde" aria-hidden="true">
@@ -388,11 +317,8 @@
     @if (resumo()) {
     <p-card class="peca">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2">
           <h2 class="text-base font-semibold">Categorias</h2>
-          @if (exemploCategorias()) {
-            <p-tag value="Exemplo" severity="secondary" />
-          }
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <p-selectbutton
@@ -417,6 +343,9 @@
           />
         </div>
       </div>
+      @if (categoriasVisiveis().length === 0) {
+        <p class="text-sm text-[var(--p-text-muted-color)]">Nenhuma despesa paga neste período.</p>
+      } @else {
       <ul class="flex flex-col gap-4" aria-label="Categorias">
         @for (item of categoriasVisiveis(); track item.code; let indice = $index) {
           <li class="linha-categoria" [class.listada]="indice < categoriasLiberadas()">
@@ -427,6 +356,7 @@
           </li>
         }
       </ul>
+      }
     </p-card>
     }
     </div>
