@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { expect } from 'vitest';
-import { botao, campo, iniciar, preencher, texto } from '../../testes/apoio';
+import { abrirLista, botao, campo, iniciar, opcoesAbertas, preencher, preencherMes, texto } from '../../testes/apoio';
 import { RESUMO_VAZIO } from '../../testes/apoio';
 
 async function conter(trecho: string): Promise<void> {
@@ -301,7 +301,7 @@ describe('DashboardPagina', () => {
       expect(texto()).not.toContain('Contas correntes');
     });
 
-    it('mostra Nubank Roxinho depois de editar o nome', async () => {
+    it('deveMostrarNome_QuandoCartaoEditado', async () => {
       const cartao = {
         id: 'cartao-1',
         name: 'Nubank',
@@ -337,7 +337,7 @@ describe('DashboardPagina', () => {
       await conter('Nubank Roxinho');
     });
 
-    it('mostra fatura R$ 150,00 depois de atualizar o saldo', async () => {
+    it('deveMostrarFatura_QuandoSaldoAtualizado', async () => {
       const cartao = {
         id: 'cartao-1',
         name: 'Nubank',
@@ -372,6 +372,65 @@ describe('DashboardPagina', () => {
       liberarCartoes(http, [{ ...cartao, invoiceAmount: '150.00', availableLimit: '1850.00' }]);
       await harness.fixture.whenStable();
       await conter('R$ 150,00');
+    });
+
+    it('devePedirConfirmacao_QuandoDesativa', async () => {
+      const cartao = {
+        id: 'cartao-1',
+        name: 'Nubank',
+        lastFour: '4418',
+        expiresOn: '08/29',
+        bank: 'Nubank',
+        brand: 'Mastercard',
+        limit: '2000.00',
+        availableLimit: '2000.00',
+        invoiceAmount: '0.00',
+        dueDay: 10,
+        active: true,
+      };
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [cartao]);
+      await harness.fixture.whenStable();
+      await conter('Nubank');
+
+      botao(document.body, 'Desativar').click();
+      await harness.fixture.whenStable();
+      expect(texto()).toContain('Desativar este cartão?');
+      botao(document.body, 'Cancelar').click();
+      await harness.fixture.whenStable();
+      expect(texto()).not.toContain('Desativar este cartão?');
+      await conter('Nubank');
+
+      botao(document.body, 'Desativar').click();
+      await harness.fixture.whenStable();
+      expect(texto()).toContain('Desativar este cartão?');
+      botao(document.body, 'Confirmar').click();
+      const desativado = http.expectOne(
+        (requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/cards/cartao-1/deactivation'),
+      );
+      desativado.flush({ ...cartao, active: false });
+      await harness.fixture.whenStable();
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [{ ...cartao, active: false }]);
+      await harness.fixture.whenStable();
+      await conter('Nenhum cartão cadastrado.');
+
+      await harness.navigateByUrl('/');
+      await harness.fixture.whenStable();
+      preencherMes(http, undefined, undefined, [{ ...cartao, active: false }]);
+      await harness.fixture.whenStable();
+      botao(document.body, 'Novo lançamento').click();
+      await harness.fixture.whenStable();
+      const formulario = botao(document.body, 'Adicionar').closest('form')!;
+      botao(formulario, 'Débito').click();
+      await harness.fixture.whenStable();
+      await abrirLista(campo(formulario, 'card'));
+      expect(opcoesAbertas()).not.toContain('Nubank');
     });
   });
 
