@@ -19,6 +19,12 @@ export interface ResponseLancamento {
   status: string;
   schedule?: string;
   amountKind?: string;
+  accountId?: string;
+  bank?: string;
+  number?: string;
+  paymentMethod?: string;
+  cardId?: string;
+  cardName?: string;
 }
 
 export interface RequestLancamento {
@@ -31,6 +37,9 @@ export interface RequestLancamento {
   schedule?: string;
   amountKind?: string;
   installmentCount?: number;
+  accountId?: string;
+  paymentMethod?: string;
+  cardId?: string;
 }
 
 export interface RequestStatusLancamento {

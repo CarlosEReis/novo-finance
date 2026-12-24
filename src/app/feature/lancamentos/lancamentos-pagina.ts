@@ -18,6 +18,8 @@ import { ConfirmarExclusao } from './componentes/confirmar-exclusao';
 import { DialogoLancamento } from './componentes/dialogo-lancamento';
 import { LancamentoFormulario } from './componentes/formulario-lancamento';
 import { TabelaLancamentos } from './componentes/tabela-lancamentos';
+import { CartoesApi, ResponseCartao } from '../dashboard/cartoes-api';
+import { ContasApi, ResponseConta } from './contas-api';
 import { LancamentosApi, RequestLancamento, ResponseCategoria, ResponseLancamento } from './lancamentos-api';
 
 type Recorte = 'SEMANAL' | 'MENSAL' | 'ANUAL';
@@ -46,10 +48,14 @@ type Recorte = 'SEMANAL' | 'MENSAL' | 'ANUAL';
 })
 export class LancamentosPagina {
   private readonly api = inject(LancamentosApi);
+  private readonly contasApi = inject(ContasApi);
+  private readonly cartoesApi = inject(CartoesApi);
   private readonly roteador = inject(Router);
   private readonly relogio = inject(RELOGIO);
   private geracao = 0;
   private categoriasConhecidas: ResponseCategoria[] | null = null;
+  private contasConhecidas: ResponseConta[] | null = null;
+  private cartoesConhecidos: ResponseCartao[] | null = null;
 
   readonly periodo = signal(limitesDoMes(this.relogio()));
   readonly nome = signal('');
@@ -64,6 +70,8 @@ export class LancamentosPagina {
   ];
 
   readonly categorias = signal<ResponseCategoria[]>([]);
+  readonly contas = signal<ResponseConta[]>([]);
+  readonly cartoes = signal<ResponseCartao[]>([]);
   readonly linhas = signal<ResponseLancamento[]>([]);
   readonly total = signal(0);
   readonly pagina = signal(0);
@@ -130,6 +138,9 @@ export class LancamentosPagina {
       schedule: linha.schedule ?? 'UNICO',
       amountKind: linha.amountKind ?? '',
       textoParcelas: '',
+      accountId: linha.accountId,
+      paymentMethod: linha.paymentMethod,
+      cardId: linha.cardId,
     });
     this.editando.set(true);
   }
@@ -147,7 +158,14 @@ export class LancamentosPagina {
       occurredOn: atual.occurredOn,
       status: atual.status,
       schedule: atual.schedule,
+      accountId: atual.accountId,
     };
+    if (atual.type === 'DESPESA') {
+      corpo.paymentMethod = atual.paymentMethod;
+    }
+    if (atual.paymentMethod === 'DEBITO' || atual.paymentMethod === 'CREDITO') {
+      corpo.cardId = atual.cardId;
+    }
     if (!atual.id && atual.schedule === 'RECORRENTE') {
       corpo.amountKind = atual.amountKind;
     }
@@ -202,7 +220,22 @@ export class LancamentosPagina {
       schedule: 'UNICO',
       amountKind: '',
       textoParcelas: '',
+      accountId: this.contaPadrao(),
+      paymentMethod: 'PIX',
+      cardId: '',
     };
+  }
+
+  protected criarConta(dados: { bank: string; number: string; openingBalance: string }): void {
+    this.contasApi.criar(dados).subscribe((conta) => {
+      this.contas.update((contas) => [...contas, conta]);
+      this.contasConhecidas = this.contas();
+      this.modeloLancamento.update((atual) => ({ ...atual, accountId: conta.id }));
+    });
+  }
+
+  private contaPadrao(): string {
+    return this.contas().find((conta) => conta.bank === 'Principal' && conta.number === '0000')?.id ?? this.contas()[0]?.id ?? '';
   }
 
   private carregar(): void {
@@ -215,6 +248,8 @@ export class LancamentosPagina {
     forkJoin({
       categorias: this.categoriasConhecidas ? of(this.categoriasConhecidas) : this.api.categorias(),
       lancamentos: this.api.listar(from, to, pagina, nome),
+      contas: this.contasConhecidas ? of(this.contasConhecidas) : this.contasApi.listar(),
+      cartoes: this.cartoesConhecidos ? of(this.cartoesConhecidos) : this.cartoesApi.listar(),
     }).subscribe({
       next: (resultado) => {
         if (geracao !== this.geracao) {
@@ -222,6 +257,10 @@ export class LancamentosPagina {
         }
         this.categoriasConhecidas = resultado.categorias;
         this.categorias.set(resultado.categorias);
+        this.contasConhecidas = resultado.contas;
+        this.cartoesConhecidos = resultado.cartoes;
+        this.contas.set(resultado.contas);
+        this.cartoes.set(resultado.cartoes);
         this.linhas.set(resultado.lancamentos.content);
         this.total.set(resultado.lancamentos.totalElements);
         this.fase.set('pronta');

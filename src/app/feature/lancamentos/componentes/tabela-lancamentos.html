@@ -18,7 +18,15 @@
       </ng-template>
       <ng-template #body let-linha>
         <tr>
-          <td class="font-medium">{{ linha.name }}</td>
+              <td class="font-medium">
+                {{ linha.name }}
+                @if (linha.bank && linha.number) {
+                  <p class="text-xs text-[var(--p-text-muted-color)]">{{ linha.bank }} {{ linha.number }}</p>
+                }
+                @if (linha.cardName) {
+                  <p class="text-xs text-[var(--p-text-muted-color)]">{{ linha.cardName }}</p>
+                }
+              </td>
           <td class="whitespace-nowrap">{{ real(linha.amount) }}</td>
           <td>
             <p-toggleswitch

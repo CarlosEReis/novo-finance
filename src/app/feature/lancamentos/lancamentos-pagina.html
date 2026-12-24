@@ -79,8 +79,11 @@
     <app-dialogo-lancamento
       [inicial]="modeloLancamento()"
       [categorias]="categorias()"
+      [contas]="contas()"
+      [cartoes]="cartoes()"
       (enviado)="salvar($event)"
       (cancelou)="fecharFormulario()"
+      (criarConta)="criarConta($event)"
     />
   }
 

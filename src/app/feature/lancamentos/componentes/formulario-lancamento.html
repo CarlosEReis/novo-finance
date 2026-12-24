@@ -141,6 +141,70 @@
     </div>
   </div>
 
+  <div class="flex flex-col gap-1 text-sm">
+    <label for="lancamento-conta">Conta</label>
+    <p-select
+      inputId="lancamento-conta"
+      class="w-full"
+      data-field="account"
+      appendTo="body"
+      [options]="contasOpcoes()"
+      optionLabel="rotulo"
+      optionValue="codigo"
+      placeholder="Selecione a conta"
+      [ngModel]="modelo().accountId"
+      [ngModelOptions]="{ standalone: true }"
+      (ngModelChange)="definir('accountId', $event)"
+    />
+    <button pButton type="button" [outlined]="true" (click)="novaConta.set(!novaConta())">
+      <span pButtonLabel>Nova conta</span>
+    </button>
+    @if (novaConta()) {
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <input pInputText data-field="bank" placeholder="Banco" [ngModel]="bancoNovo()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="bancoNovo.set($event)" />
+        <input pInputText data-field="number" placeholder="Número" [ngModel]="numeroNovo()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="numeroNovo.set($event)" />
+        <input pInputText data-field="openingBalance" placeholder="Saldo inicial" [ngModel]="saldoNovo()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="saldoNovo.set($event)" />
+        <button pButton type="button" (click)="pedirConta()"><span pButtonLabel>Criar conta</span></button>
+      </div>
+    }
+  </div>
+
+  @if (modelo().type === 'DESPESA') {
+    <div class="flex flex-col gap-1 text-sm">
+      <p id="meio-pagamento">Meio de pagamento</p>
+      <p-selectbutton
+        data-field="paymentMethod"
+        ariaLabelledBy="meio-pagamento"
+        [options]="meios"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        [allowEmpty]="false"
+        [ngModel]="modelo().paymentMethod"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="definir('paymentMethod', $event)"
+      />
+    </div>
+  }
+
+  @if (modelo().type === 'DESPESA' && (modelo().paymentMethod === 'DEBITO' || modelo().paymentMethod === 'CREDITO')) {
+    <div class="flex flex-col gap-1 text-sm">
+      <label for="lancamento-cartao">Cartão</label>
+      <p-select
+        inputId="lancamento-cartao"
+        class="w-full"
+        data-field="card"
+        appendTo="body"
+        [options]="cartoesOpcoes()"
+        optionLabel="rotulo"
+        optionValue="codigo"
+        placeholder="Selecione o cartão"
+        [ngModel]="modelo().cardId"
+        [ngModelOptions]="{ standalone: true }"
+        (ngModelChange)="definir('cardId', $event)"
+      />
+    </div>
+  }
+
   <div class="flex flex-col gap-3 sm:flex-row">
     @if (modelo().id || modelo().schedule !== 'PARCELADO') {
       <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">

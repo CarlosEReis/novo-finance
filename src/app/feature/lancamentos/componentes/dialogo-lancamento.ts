@@ -1,5 +1,7 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import { Dialog } from 'primeng/dialog';
+import { ResponseCartao } from '../../dashboard/cartoes-api';
+import { ResponseConta } from '../contas-api';
 import { ResponseCategoria } from '../lancamentos-api';
 import { FormularioLancamento, LancamentoFormulario } from './formulario-lancamento';
 
@@ -11,8 +13,11 @@ import { FormularioLancamento, LancamentoFormulario } from './formulario-lancame
 export class DialogoLancamento {
   readonly inicial = input.required<LancamentoFormulario>();
   readonly categorias = input.required<ResponseCategoria[]>();
+  readonly contas = input<ResponseConta[]>([]);
+  readonly cartoes = input<ResponseCartao[]>([]);
   readonly enviado = output<LancamentoFormulario>();
   readonly cancelou = output<void>();
+  readonly criarConta = output<{ bank: string; number: string; openingBalance: string }>();
 
   protected readonly tipo = linkedSignal(() => this.inicial().type);
   protected readonly titulo = computed(() => {

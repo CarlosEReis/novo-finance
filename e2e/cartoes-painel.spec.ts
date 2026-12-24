@@ -31,6 +31,10 @@ test('o painel de cartão mostra o estado vazio sem cartões inventados', async 
       json: { content: [], page: 0, size: 20, totalElements: 0 },
     }),
   );
+  await page.route('**/api/cards**', (rota) => rota.fulfill({ json: [] }));
+  await page.route('**/api/accounts**', (rota) =>
+    rota.fulfill({ json: [{ id: 'conta-principal', bank: 'Principal', number: '0000', balance: '0.00' }] }),
+  );
 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/dashboard');

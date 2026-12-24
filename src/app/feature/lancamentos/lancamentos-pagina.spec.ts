@@ -9,6 +9,8 @@ const aluguel = {
   categoryName: 'Moradia',
   occurredOn: '2026-11-03',
   status: 'PAGO',
+  accountId: 'conta-principal',
+  paymentMethod: 'PIX',
 };
 
 const luz = {
@@ -21,6 +23,8 @@ const luz = {
   occurredOn: '2026-01-10',
   status: 'REVISAR',
   schedule: 'RECORRENTE',
+  accountId: 'conta-principal',
+  paymentMethod: 'PIX',
 };
 
 function linha(nome: string, id: string) {
@@ -167,6 +171,8 @@ describe('LancamentosPagina', () => {
         occurredOn: '2026-11-03',
         status: 'PAGO',
         schedule: 'UNICO',
+        accountId: 'conta-principal',
+        paymentMethod: 'PIX',
       });
       criado.flush(
         {
@@ -239,6 +245,7 @@ describe('LancamentosPagina', () => {
         occurredOn: '2026-11-04',
         status: 'PAGAR',
         schedule: 'UNICO',
+        accountId: 'conta-principal',
       });
       atualizado.flush({
         ...aluguel,
@@ -579,6 +586,54 @@ describe('LancamentosPagina', () => {
       atualizado.flush(luz);
       await harness.fixture.whenStable();
       http.verify();
+    });
+  });
+
+  describe('conta e cartão', () => {
+    it('deveOferecerConta_QuandoCriadaNoFormulario', async () => {
+      const { harness, http } = await abrirFormulario();
+      botao(formulario(), 'Nova conta').click();
+      await harness.fixture.whenStable();
+      preencher(campo(formulario(), 'bank'), 'Itaú');
+      preencher(campo(formulario(), 'number'), '12345-6');
+      preencher(campo(formulario(), 'openingBalance'), '500.00');
+      botao(formulario(), 'Criar conta').click();
+
+      const criada = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/accounts'));
+      expect(criada.request.body).toEqual({ bank: 'Itaú', number: '12345-6', openingBalance: '500.00' });
+      criada.flush(
+        { id: 'conta-itau', bank: 'Itaú', number: '12345-6', balance: '500.00' },
+        { status: 201, statusText: 'Created' },
+      );
+      await harness.fixture.whenStable();
+      await abrirLista(campo(formulario(), 'account'));
+      expect(opcoesAbertas()).toContain('Itaú 12345-6');
+    });
+
+    it('deveOcultarCartao_QuandoDesativado', async () => {
+      const { harness, http } = await iniciar('/');
+      preencherMes(http, undefined, undefined, [
+        {
+          id: 'cartao-1',
+          name: 'Nubank',
+          lastFour: '4418',
+          expiresOn: '08/29',
+          bank: 'Nubank',
+          brand: 'Mastercard',
+          limit: '2000.00',
+          availableLimit: '2000.00',
+          invoiceAmount: '0.00',
+          dueDay: 10,
+          active: false,
+        },
+      ]);
+      await harness.fixture.whenStable();
+      botao(document.body, 'Novo lançamento').click();
+      await harness.fixture.whenStable();
+      botao(formulario(), 'Débito').click();
+      await harness.fixture.whenStable();
+      await abrirLista(campo(formulario(), 'card'));
+      expect(opcoesAbertas()).not.toContain('Nubank');
     });
   });
 

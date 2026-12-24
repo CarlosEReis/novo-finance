@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { expect } from 'vitest';
-import { botao, iniciar, texto } from '../../testes/apoio';
+import { botao, campo, iniciar, preencher, texto } from '../../testes/apoio';
 import { RESUMO_VAZIO } from '../../testes/apoio';
 
 async function conter(trecho: string): Promise<void> {
@@ -23,6 +23,19 @@ function liberarLancamentos(
   for (const pedido of http.match((requisicao) => requisicao.url.includes('/api/transactions'))) {
     if (!pedido.cancelled) {
       pedido.flush(pagina);
+    }
+  }
+}
+
+function liberarCartoes(http: HttpTestingController, cartoes: object[] = [], contas: object[] = []): void {
+  for (const pedido of http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/cards') && !requisicao.url.includes('suggested-account'))) {
+    if (!pedido.cancelled) {
+      pedido.flush(cartoes);
+    }
+  }
+  for (const pedido of http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/accounts'))) {
+    if (!pedido.cancelled) {
+      pedido.flush(contas);
     }
   }
 }
@@ -66,6 +79,7 @@ describe('DashboardPagina', () => {
       fluxoMensal.flush({ group: 'MONTH', buckets: [] });
       fluxoAnual.flush({ group: 'YEAR', buckets: [] });
       liberarLancamentos(http);
+      liberarCartoes(http);
     });
 
     it('pede a semana e o ano pelos agrupamentos', async () => {
@@ -73,6 +87,7 @@ describe('DashboardPagina', () => {
       http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
       liberarFluxo(http);
       liberarLancamentos(http);
+      liberarCartoes(http);
       await harness.fixture.whenStable();
 
       botao(document.body, 'Semanal').click();
@@ -82,6 +97,7 @@ describe('DashboardPagina', () => {
       semana.flush(RESUMO_VAZIO);
       liberarFluxo(http);
       liberarLancamentos(http);
+      liberarCartoes(http);
       await harness.fixture.whenStable();
 
       botao(document.body, 'Anual').click();
@@ -91,6 +107,7 @@ describe('DashboardPagina', () => {
       ano.flush(RESUMO_VAZIO);
       liberarFluxo(http);
       liberarLancamentos(http);
+      liberarCartoes(http);
     });
   });
 
@@ -105,6 +122,7 @@ describe('DashboardPagina', () => {
       http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
       liberarFluxo(http);
       liberarLancamentos(http);
+      liberarCartoes(http);
       await harness.fixture.whenStable();
 
       expect(document.querySelectorAll('.peca').length).toBe(8);
@@ -147,6 +165,7 @@ describe('DashboardPagina', () => {
         size: 20,
         totalElements: 1,
       });
+      liberarCartoes(http);
       await harness.fixture.whenStable();
 
       expect(texto()).toContain('Dashboard');
@@ -162,6 +181,7 @@ describe('DashboardPagina', () => {
       expect(texto()).toContain('Salário janeiro');
       expect(texto()).not.toContain('Nubank');
       expect(texto()).toContain('Nenhum cartão cadastrado.');
+      expect(texto()).not.toContain('Principal 0000');
       expect(document.querySelector('[title="Entrada 5.000, Saída 2.000, Investimento 500"]')).toBeTruthy();
       expect(texto()).toContain('Histórico');
       expect(document.querySelector('table')).toBeTruthy();
@@ -173,6 +193,7 @@ describe('DashboardPagina', () => {
       resumo.flush({ ...RESUMO_VAZIO, toReview: '100.00' });
       liberarFluxo(http);
       liberarLancamentos(http);
+      liberarCartoes(http);
       await harness.fixture.whenStable();
 
       await conter('A revisar R$ 100,00');
@@ -182,6 +203,178 @@ describe('DashboardPagina', () => {
     }, 15000);
   });
 
+  describe('cartões', () => {
+    it('deveMostrarVazio_QuandoSemCartao', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http);
+      await harness.fixture.whenStable();
+      await conter('Nenhum cartão cadastrado.');
+    });
+
+    it('deveMostrarFatura_QuandoCartaoCadastrado', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http);
+      await harness.fixture.whenStable();
+
+      botao(document.body, 'Cadastrar').click();
+      await harness.fixture.whenStable();
+      preencher(campo(document.body, 'cardName'), 'Nubank');
+      preencher(campo(document.body, 'lastFour'), '4418');
+      preencher(campo(document.body, 'expiresOn'), '08/29');
+      preencher(campo(document.body, 'cardBank'), 'Nubank');
+      preencher(campo(document.body, 'brand'), 'Mastercard');
+      preencher(campo(document.body, 'limit'), '2000.00');
+      preencher(campo(document.body, 'availableLimit'), '2000.00');
+      preencher(campo(document.body, 'invoiceAmount'), '0.00');
+      preencher(campo(document.body, 'dueDay'), '10');
+      botao(document.body, 'Salvar cartão').click();
+
+      const criado = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/cards'));
+      expect(criado.request.body).toEqual({
+        name: 'Nubank',
+        lastFour: '4418',
+        expiresOn: '08/29',
+        bank: 'Nubank',
+        brand: 'Mastercard',
+        limit: '2000.00',
+        availableLimit: '2000.00',
+        invoiceAmount: '0.00',
+        dueDay: 10,
+      });
+      criado.flush(
+        {
+          id: 'cartao-1',
+          name: 'Nubank',
+          lastFour: '4418',
+          expiresOn: '08/29',
+          bank: 'Nubank',
+          brand: 'Mastercard',
+          limit: '2000.00',
+          availableLimit: '2000.00',
+          invoiceAmount: '0.00',
+          dueDay: 10,
+          active: true,
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      await harness.fixture.whenStable();
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(
+        http,
+        [
+          {
+            id: 'cartao-1',
+            name: 'Nubank',
+            lastFour: '4418',
+            expiresOn: '08/29',
+            bank: 'Nubank',
+            brand: 'Mastercard',
+            limit: '2000.00',
+            availableLimit: '2000.00',
+            invoiceAmount: '0.00',
+            dueDay: 10,
+            active: true,
+          },
+        ],
+      );
+      await harness.fixture.whenStable();
+      await conter('Nubank');
+      await conter('R$ 0,00');
+    });
+
+    it('deveOmitirContas_QuandoDashboardAbre', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [], [{ id: 'conta-1', bank: 'Itaú', number: '12345-6', balance: '500.00' }]);
+      await harness.fixture.whenStable();
+      expect(texto()).not.toContain('Itaú 12345-6');
+      expect(texto()).not.toContain('Contas correntes');
+    });
+
+    it('mostra Nubank Roxinho depois de editar o nome', async () => {
+      const cartao = {
+        id: 'cartao-1',
+        name: 'Nubank',
+        lastFour: '4418',
+        expiresOn: '08/29',
+        bank: 'Nubank',
+        brand: 'Mastercard',
+        limit: '2000.00',
+        availableLimit: '2000.00',
+        invoiceAmount: '0.00',
+        dueDay: 10,
+        active: true,
+      };
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [cartao]);
+      await harness.fixture.whenStable();
+      botao(document.body, 'Editar').click();
+      await harness.fixture.whenStable();
+      preencher(campo(document.body, 'cardName'), 'Nubank Roxinho');
+      botao(document.body, 'Salvar cartão').click();
+      const atualizado = http.expectOne((requisicao) => requisicao.method === 'PUT' && requisicao.url.endsWith('/api/cards/cartao-1'));
+      expect(atualizado.request.body.name).toBe('Nubank Roxinho');
+      atualizado.flush({ ...cartao, name: 'Nubank Roxinho' });
+      await harness.fixture.whenStable();
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [{ ...cartao, name: 'Nubank Roxinho' }]);
+      await harness.fixture.whenStable();
+      await conter('Nubank Roxinho');
+    });
+
+    it('mostra fatura R$ 150,00 depois de atualizar o saldo', async () => {
+      const cartao = {
+        id: 'cartao-1',
+        name: 'Nubank',
+        lastFour: '4418',
+        expiresOn: '08/29',
+        bank: 'Nubank',
+        brand: 'Mastercard',
+        limit: '2000.00',
+        availableLimit: '2000.00',
+        invoiceAmount: '0.00',
+        dueDay: 10,
+        active: true,
+      };
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [cartao]);
+      await harness.fixture.whenStable();
+      botao(document.body, 'Atualizar saldo').click();
+      await harness.fixture.whenStable();
+      preencher(campo(document.body, 'invoiceAmount'), '150.00');
+      preencher(campo(document.body, 'availableLimit'), '1850.00');
+      botao(document.body, 'Salvar saldos').click();
+      const atualizado = http.expectOne((requisicao) => requisicao.method === 'PUT' && requisicao.url.endsWith('/api/cards/cartao-1/balances'));
+      expect(atualizado.request.body).toEqual({ id: 'cartao-1', availableLimit: '1850.00', invoiceAmount: '150.00' });
+      atualizado.flush({ ...cartao, invoiceAmount: '150.00', availableLimit: '1850.00' });
+      await harness.fixture.whenStable();
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [{ ...cartao, invoiceAmount: '150.00', availableLimit: '1850.00' }]);
+      await harness.fixture.whenStable();
+      await conter('R$ 150,00');
+    });
+  });
+
   describe('falha do período', () => {
     it('mostra o erro e mantém o controle de período', async () => {
       const { harness, http } = await iniciar('/dashboard');
@@ -189,6 +382,7 @@ describe('DashboardPagina', () => {
       resumo.flush({ title: 'falha' }, { status: 500, statusText: 'Error' });
       liberarFluxo(http);
       liberarLancamentos(http);
+      liberarCartoes(http);
       await harness.fixture.whenStable();
 
       expect(texto()).toContain('Não foi possível carregar o período.');

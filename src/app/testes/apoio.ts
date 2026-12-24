@@ -112,12 +112,15 @@ export function preencherMes(
     totalElements: 0,
   },
   resumo: object = RESUMO_VAZIO,
+  cartoesResposta: object[] = [],
 ) {
   const categorias = http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/categories'));
   const resumos = http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary'));
   const lancamentos = http.match(
     (requisicao) => requisicao.method === 'GET' && /\/api\/transactions(\?|$)/.test(requisicao.url),
   );
+  const contas = http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/accounts'));
+  const cartoes = http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/cards'));
   if (lancamentos.length === 0) {
     throw new Error('o mês não pediu o período');
   }
@@ -129,6 +132,12 @@ export function preencherMes(
   }
   for (const requisicao of lancamentos) {
     requisicao.flush(pagina);
+  }
+  for (const requisicao of contas) {
+    requisicao.flush([{ id: 'conta-principal', bank: 'Principal', number: '0000', balance: '0.00' }]);
+  }
+  for (const requisicao of cartoes) {
+    requisicao.flush(cartoesResposta);
   }
 }
 

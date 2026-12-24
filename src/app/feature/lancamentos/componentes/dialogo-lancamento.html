@@ -17,8 +17,11 @@
   <app-formulario-lancamento
     [inicial]="inicial()"
     [categorias]="categorias()"
+    [contas]="contas()"
+    [cartoes]="cartoes()"
     (enviado)="enviado.emit($event)"
     (cancelou)="cancelou.emit()"
     (tipo)="definirTipo($event)"
+    (criarConta)="criarConta.emit($event)"
   />
 </p-dialog>

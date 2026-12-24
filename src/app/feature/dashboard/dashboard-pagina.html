@@ -81,6 +81,12 @@
       [lancamentos]="lancamentos()"
       [fluxoMensal]="fluxoMensal()"
       [fluxoAnual]="fluxoAnual()"
+      [cartoes]="cartoes()"
+      [contas]="contas()"
+      (salvarCartao)="salvarCartao($event)"
+      (salvarSaldos)="salvarSaldos($event)"
+      (desativarCartao)="desativarCartao($event)"
+      (pagarFatura)="pagarFatura($event)"
     />
   }
 </div>

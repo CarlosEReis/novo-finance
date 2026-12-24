@@ -21,6 +21,8 @@ import { LancamentosApi, ResponseLancamento } from '../lancamentos/lancamentos-a
 import { formatarDia, formatarPercentual, formatarReal, textoDaData } from '../../shared/dinheiro';
 import { TextoDigitado } from '../../shared/texto-digitado';
 import { PainelDashboard } from './componentes/painel-dashboard';
+import { CartoesApi, RequestCartao, ResponseCartao } from './cartoes-api';
+import { ContasApi, ResponseConta } from '../lancamentos/contas-api';
 import { DashboardApi, FaixaFluxo, ResponseResumo } from './dashboard-api';
 
 type Recorte = 'SEMANAL' | 'MENSAL' | 'ANUAL';
@@ -52,6 +54,8 @@ type Recorte = 'SEMANAL' | 'MENSAL' | 'ANUAL';
 })
 export class DashboardPagina {
   private readonly api = inject(DashboardApi);
+  private readonly cartoesApi = inject(CartoesApi);
+  private readonly contasApi = inject(ContasApi);
   private readonly lancamentosApi = inject(LancamentosApi);
   private readonly roteador = inject(Router);
   private readonly relogio = inject(RELOGIO);
@@ -65,6 +69,8 @@ export class DashboardPagina {
   readonly fluxoAnual = signal<FaixaFluxo[]>([]);
   protected readonly busca = signal('');
   readonly lancamentos = signal<ResponseLancamento[]>([]);
+  readonly cartoes = signal<ResponseCartao[]>([]);
+  readonly contas = signal<ResponseConta[]>([]);
   readonly fase = signal<'carregando' | 'pronta' | 'erro'>('carregando');
   protected readonly recortes = [
     { codigo: 'SEMANAL', rotulo: 'Semanal' },
@@ -126,6 +132,23 @@ export class DashboardPagina {
     URL.revokeObjectURL(url);
   }
 
+  protected salvarCartao(evento: { id?: string; cartao: RequestCartao }): void {
+    const pedido = evento.id ? this.cartoesApi.atualizar(evento.id, evento.cartao) : this.cartoesApi.criar(evento.cartao);
+    pedido.subscribe(() => this.carregar());
+  }
+
+  protected salvarSaldos(evento: { id: string; availableLimit: string; invoiceAmount: string }): void {
+    this.cartoesApi.atualizarSaldos(evento.id, evento).subscribe(() => this.carregar());
+  }
+
+  protected desativarCartao(id: string): void {
+    this.cartoesApi.desativar(id).subscribe(() => this.carregar());
+  }
+
+  protected pagarFatura(evento: { id: string; accountId: string }): void {
+    this.cartoesApi.pagarFatura(evento.id, evento.accountId).subscribe(() => this.carregar());
+  }
+
   private aplicar(from: string, to: string): void {
     if (from === this.modeloPeriodo().from && to === this.modeloPeriodo().to) {
       return;
@@ -146,8 +169,10 @@ export class DashboardPagina {
       pagina: this.lancamentosApi.listar(from, to, 0),
       fluxoMensal: this.api.fluxo(`${ano}-01-01`, `${ano}-12-31`, 'MONTH'),
       fluxoAnual: this.api.fluxo(`${ano - 4}-01-01`, `${ano}-12-31`, 'YEAR'),
+      cartoes: this.cartoesApi.listar(),
+      contas: this.contasApi.listar(),
     }).subscribe({
-      next: ({ resumo, pagina, fluxoMensal, fluxoAnual }) => {
+      next: ({ resumo, pagina, fluxoMensal, fluxoAnual, cartoes, contas }) => {
         if (geracao !== this.geracao) {
           return;
         }
@@ -155,6 +180,8 @@ export class DashboardPagina {
         this.lancamentos.set(pagina.content);
         this.fluxoMensal.set(fluxoMensal.buckets);
         this.fluxoAnual.set(fluxoAnual.buckets);
+        this.cartoes.set(cartoes);
+        this.contas.set(contas);
         this.fase.set('pronta');
       },
       error: (erro: unknown) => {

@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ArrowDown } from '@primeicons/angular/arrow-down';
 import { ArrowUp } from '@primeicons/angular/arrow-up';
@@ -7,6 +7,7 @@ import { CreditCard } from '@primeicons/angular/credit-card';
 import { Wallet } from '@primeicons/angular/wallet';
 import { Card } from 'primeng/card';
 import { InputGroup } from 'primeng/inputgroup';
+import { ButtonDirective, ButtonLabel } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { ProgressBar } from 'primeng/progressbar';
 import { Select } from 'primeng/select';
@@ -17,6 +18,8 @@ import { Tag } from 'primeng/tag';
 import { formatarDia, formatarPercentual, formatarReal, ROTULO_TIPO } from '../../../shared/dinheiro';
 import { ValorContado } from '../../../shared/valor-contado';
 import { ResponseLancamento } from '../../lancamentos/lancamentos-api';
+import { CartoesApi, RequestCartao, ResponseCartao } from '../cartoes-api';
+import { ResponseConta } from '../../lancamentos/contas-api';
 import { FaixaFluxo, ResponseResumo, TotalCategoria } from '../dashboard-api';
 
 interface FluxoBarra {
@@ -59,6 +62,8 @@ function passoDoFluxo(maior: number): number {
     Tag,
     InputGroup,
     InputText,
+    ButtonDirective,
+    ButtonLabel,
     Wallet,
     ArrowDown,
     ArrowUp,
@@ -420,6 +425,29 @@ export class PainelDashboard {
   protected readonly tracosEsqueleto = [0, 1, 2, 3];
   protected readonly faixasEsqueleto = ['9.5rem', '8rem', '10.5rem', '8.75rem'];
   readonly lancamentos = input.required<ResponseLancamento[]>();
+  readonly cartoes = input<ResponseCartao[]>([]);
+  readonly contas = input<ResponseConta[]>([]);
+  readonly salvarCartao = output<{ id?: string; cartao: RequestCartao }>();
+  readonly salvarSaldos = output<{ id: string; availableLimit: string; invoiceAmount: string }>();
+  readonly desativarCartao = output<string>();
+  readonly pagarFatura = output<{ id: string; accountId: string }>();
+  private readonly cartoesApi = inject(CartoesApi);
+  protected readonly cartoesAtivos = computed(() => this.cartoes().filter((cartao) => cartao.active));
+  protected readonly formularioCartao = signal(false);
+  protected readonly editandoId = signal('');
+  protected readonly nomeCartao = signal('Nubank');
+  protected readonly finalCartao = signal('4418');
+  protected readonly validadeCartao = signal('08/29');
+  protected readonly bancoCartao = signal('Nubank');
+  protected readonly bandeiraCartao = signal('Mastercard');
+  protected readonly limiteCartao = signal('2000.00');
+  protected readonly disponivelCartao = signal('2000.00');
+  protected readonly faturaCartao = signal('0.00');
+  protected readonly vencimentoCartao = signal('10');
+  protected readonly saldosId = signal('');
+  protected readonly desativarId = signal('');
+  protected readonly faturaId = signal('');
+  protected readonly contaFatura = signal('');
 
   protected readonly real = formatarReal;
   protected readonly percentual = formatarPercentual;
@@ -553,6 +581,82 @@ export class PainelDashboard {
 
   protected detalheFluxo(barra: FluxoBarra): string {
     return `Entrada ${this.eixo(barra.entrada)}, Saída ${this.eixo(barra.saida)}, Investimento ${this.eixo(barra.investimento)}`;
+  }
+
+  protected abrirNovoCartao(): void {
+    this.editandoId.set('');
+    this.nomeCartao.set('');
+    this.finalCartao.set('');
+    this.validadeCartao.set('');
+    this.bancoCartao.set('');
+    this.bandeiraCartao.set('');
+    this.limiteCartao.set('');
+    this.disponivelCartao.set('');
+    this.faturaCartao.set('0.00');
+    this.vencimentoCartao.set('');
+    this.formularioCartao.set(true);
+  }
+
+  protected abrirEdicao(cartao: ResponseCartao): void {
+    this.editandoId.set(cartao.id);
+    this.nomeCartao.set(cartao.name);
+    this.finalCartao.set(cartao.lastFour);
+    this.validadeCartao.set(cartao.expiresOn);
+    this.bancoCartao.set(cartao.bank);
+    this.bandeiraCartao.set(cartao.brand);
+    this.limiteCartao.set(cartao.limit);
+    this.disponivelCartao.set(cartao.availableLimit);
+    this.faturaCartao.set(cartao.invoiceAmount);
+    this.vencimentoCartao.set(String(cartao.dueDay));
+    this.formularioCartao.set(true);
+  }
+
+  protected enviarCartao(): void {
+    this.salvarCartao.emit({
+      id: this.editandoId() || undefined,
+      cartao: {
+        name: this.nomeCartao(),
+        lastFour: this.finalCartao(),
+        expiresOn: this.validadeCartao(),
+        bank: this.bancoCartao(),
+        brand: this.bandeiraCartao(),
+        limit: this.limiteCartao(),
+        availableLimit: this.disponivelCartao(),
+        invoiceAmount: this.faturaCartao(),
+        dueDay: Number(this.vencimentoCartao()),
+      },
+    });
+    this.formularioCartao.set(false);
+  }
+
+  protected abrirSaldos(cartao: ResponseCartao): void {
+    this.saldosId.set(cartao.id);
+    this.disponivelCartao.set(cartao.availableLimit);
+    this.faturaCartao.set(cartao.invoiceAmount);
+  }
+
+  protected enviarSaldos(): void {
+    this.salvarSaldos.emit({
+      id: this.saldosId(),
+      availableLimit: this.disponivelCartao(),
+      invoiceAmount: this.faturaCartao(),
+    });
+    this.saldosId.set('');
+  }
+
+  protected abrirFatura(cartao: ResponseCartao): void {
+    this.faturaId.set(cartao.id);
+    this.cartoesApi.sugerirConta(cartao.id).subscribe((conta) => this.contaFatura.set(conta.accountId));
+  }
+
+  protected confirmarFatura(): void {
+    this.pagarFatura.emit({ id: this.faturaId(), accountId: this.contaFatura() });
+    this.faturaId.set('');
+  }
+
+  protected confirmarDesativacao(): void {
+    this.desativarCartao.emit(this.desativarId());
+    this.desativarId.set('');
   }
 
   protected medida(categoria: TotalCategoria): number {
