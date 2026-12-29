@@ -18,6 +18,7 @@ import { SelectButton } from 'primeng/selectbutton';
 import { forkJoin } from 'rxjs';
 import { RELOGIO, limitesDaSemana, limitesDoAno, limitesDoMes } from '../../core/relogio';
 import { LancamentosApi, ResponseLancamento } from '../lancamentos/lancamentos-api';
+import { tituloDoProblema } from '../../core/problema';
 import { formatarDia, formatarPercentual, formatarReal, textoDaData } from '../../shared/dinheiro';
 import { TextoDigitado } from '../../shared/texto-digitado';
 import { PainelDashboard } from './componentes/painel-dashboard';
@@ -71,7 +72,10 @@ export class DashboardPagina {
   readonly lancamentos = signal<ResponseLancamento[]>([]);
   readonly cartoes = signal<ResponseCartao[]>([]);
   readonly contas = signal<ResponseConta[]>([]);
+  readonly bancos = signal<string[]>([]);
+  readonly bandeiras = signal<string[]>([]);
   readonly fase = signal<'carregando' | 'pronta' | 'erro'>('carregando');
+  readonly erroCartao = signal('');
   protected readonly recortes = [
     { codigo: 'SEMANAL', rotulo: 'Semanal' },
     { codigo: 'MENSAL', rotulo: 'Mensal' },
@@ -133,12 +137,20 @@ export class DashboardPagina {
   }
 
   protected salvarCartao(evento: { id?: string; cartao: RequestCartao }): void {
+    this.erroCartao.set('');
     const pedido = evento.id ? this.cartoesApi.atualizar(evento.id, evento.cartao) : this.cartoesApi.criar(evento.cartao);
-    pedido.subscribe(() => this.carregar());
+    pedido.subscribe({
+      next: () => this.carregar(),
+      error: (erro: unknown) => this.erroCartao.set(tituloDoProblema(erro)),
+    });
   }
 
   protected salvarSaldos(evento: { id: string; availableLimit: string; invoiceAmount: string }): void {
-    this.cartoesApi.atualizarSaldos(evento.id, evento).subscribe(() => this.carregar());
+    this.erroCartao.set('');
+    this.cartoesApi.atualizarSaldos(evento.id, evento).subscribe({
+      next: () => this.carregar(),
+      error: (erro: unknown) => this.erroCartao.set(tituloDoProblema(erro)),
+    });
   }
 
   protected desativarCartao(id: string): void {
@@ -171,8 +183,9 @@ export class DashboardPagina {
       fluxoAnual: this.api.fluxo(`${ano - 4}-01-01`, `${ano}-12-31`, 'YEAR'),
       cartoes: this.cartoesApi.listar(),
       contas: this.contasApi.listar(),
+      opcoes: this.cartoesApi.opcoes(),
     }).subscribe({
-      next: ({ resumo, pagina, fluxoMensal, fluxoAnual, cartoes, contas }) => {
+      next: ({ resumo, pagina, fluxoMensal, fluxoAnual, cartoes, contas, opcoes }) => {
         if (geracao !== this.geracao) {
           return;
         }
@@ -182,6 +195,8 @@ export class DashboardPagina {
         this.fluxoAnual.set(fluxoAnual.buckets);
         this.cartoes.set(cartoes);
         this.contas.set(contas);
+        this.bancos.set(opcoes.banks);
+        this.bandeiras.set(opcoes.brands);
         this.fase.set('pronta');
       },
       error: (erro: unknown) => {

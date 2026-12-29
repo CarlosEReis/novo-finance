@@ -33,6 +33,24 @@ export function isoDaData(valor: string | Date): string {
   return valor;
 }
 
+export function dinheiroParaApi(valor: string): string | null {
+  const texto = valor.trim();
+  if (!texto) {
+    return null;
+  }
+  let normalizado = texto;
+  if (texto.includes(',')) {
+    normalizado = texto.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(texto)) {
+    normalizado = texto.replace(/\./g, '');
+  }
+  if (!/^\d+(\.\d{1,2})?$/.test(normalizado)) {
+    return null;
+  }
+  const [inteiro, fracao = ''] = normalizado.split('.');
+  return `${inteiro}.${(fracao + '00').slice(0, 2)}`;
+}
+
 export function formatarPercentual(valor: string): string {
   const [inteiro, fracao = '00'] = valor.split('.');
   return `${inteiro},${fracao.padEnd(2, '0').slice(0, 2)}%`;

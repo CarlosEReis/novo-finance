@@ -279,7 +279,7 @@
         <p-skeleton width="7rem" height="1rem" />
         <p-skeleton width="6rem" height="1.25rem" />
       </div>
-      <p-skeleton width="100%" height="20rem" />
+      <p-skeleton width="100%" height="26rem" />
     </p-card>
     @if (resumo()) {
     <p-card class="peca painel-cartoes">
@@ -288,65 +288,258 @@
           <svg data-p-icon="credit-card" class="size-4" aria-hidden="true"></svg>
           <h2 class="text-base font-semibold">Meu cartão</h2>
         </div>
-        <button pButton type="button" [outlined]="true" (click)="abrirNovoCartao()"><span pButtonLabel>Cadastrar</span></button>
+        <button pButton type="button" [outlined]="true" [rounded]="true" [iconOnly]="true" aria-label="Cadastrar cartão" (click)="abrirNovoCartao()">
+          <svg data-p-icon="plus" pButtonIcon aria-hidden="true"></svg>
+        </button>
       </div>
+      @if (erroFormulario() && !formularioCartao()) {
+        <p-message class="mb-3" severity="error" role="alert">{{ erroFormulario() }}</p-message>
+      }
       @if (cartoesAtivos().length === 0) {
         <p class="text-sm text-[var(--p-text-muted-color)]">Nenhum cartão cadastrado.</p>
       } @else {
-        <ul class="flex flex-col gap-3">
-          @for (cartao of cartoesAtivos(); track cartao.id) {
-            <li class="rounded-lg border border-[var(--p-content-border-color)] p-3">
-              <p class="font-medium">{{ cartao.name }}</p>
-              <p class="text-sm text-[var(--p-text-muted-color)]">{{ cartao.bank }}</p>
-              <p class="mt-1 text-sm">Fatura {{ real(cartao.invoiceAmount) }}</p>
-              <div class="mt-2 flex flex-wrap gap-2">
-                <button pButton type="button" [outlined]="true" (click)="abrirEdicao(cartao)"><span pButtonLabel>Editar</span></button>
-                <button pButton type="button" [outlined]="true" (click)="abrirSaldos(cartao)"><span pButtonLabel>Atualizar saldo</span></button>
-                <button pButton type="button" [outlined]="true" (click)="abrirFatura(cartao)"><span pButtonLabel>Pagar fatura</span></button>
-                <button pButton type="button" severity="danger" [outlined]="true" (click)="desativarId.set(cartao.id)"><span pButtonLabel>Desativar</span></button>
-              </div>
-            </li>
+        <div class="baralho">
+          <div class="pilha">
+            @for (cartao of cartoesAtivos(); track cartao.id; let i = $index) {
+              <article
+                class="cartao-fisico"
+                [attr.data-camada]="camada(i)"
+                [attr.data-papel]="papel(i)"
+                [attr.data-banco]="cartao.bank"
+                [style.--cor]="aparenciaDoCartao(cartao.bank).cor"
+                [style.--tinta]="aparenciaDoCartao(cartao.bank).tinta"
+                [attr.aria-hidden]="camada(i) !== 0"
+                [attr.tabindex]="camada(i) === 0 ? 0 : null"
+                [attr.aria-label]="camada(i) === 0 ? 'Abrir ' + cartao.name : null"
+                (dblclick)="abrirGestao(cartao, i)"
+                (keydown.enter)="abrirGestao(cartao, i)"
+              >
+                <div class="flex items-start justify-between gap-2">
+                  <app-icone-banco [banco]="cartao.bank" [noCartao]="true" />
+                  <p class="truncate text-sm font-semibold">{{ cartao.name }}</p>
+                </div>
+                <p class="truncate text-xs tracking-[0.08em]">•••• •••• •••• {{ cartao.lastFour }}</p>
+                <div class="flex items-end justify-between gap-2">
+                  <div>
+                    <p class="text-[0.7rem] leading-tight">
+                      Fatura
+                      <span class="mt-0.5 block text-sm font-semibold">{{ real(cartao.invoiceAmount) }}</span>
+                    </p>
+                    <p class="mt-1 text-[0.7rem] leading-tight">Validade <span class="font-semibold">{{ cartao.expiresOn }}</span></p>
+                  </div>
+                  <app-icone-bandeira [bandeira]="cartao.brand" [banco]="cartao.bank" [noCartao]="true" />
+                </div>
+              </article>
+            }
+          </div>
+        </div>
+        <div class="mt-2 flex items-center justify-center gap-3">
+          <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Cartão anterior" [disabled]="cartoesAtivos().length < 2 || !!sentido()" (click)="anterior()">
+            <svg data-p-icon="chevron-left" pButtonIcon aria-hidden="true"></svg>
+          </button>
+          @for (cartao of cartoesAtivos(); track cartao.id; let i = $index) {
+            <button type="button" class="bolinha" [attr.aria-current]="i === frente() ? 'true' : null" [attr.aria-label]="cartao.name" (click)="irPara(i)"></button>
           }
-        </ul>
+          <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Próximo cartão" [disabled]="cartoesAtivos().length < 2 || !!sentido()" (click)="proximo()">
+            <svg data-p-icon="chevron-right" pButtonIcon aria-hidden="true"></svg>
+          </button>
+        </div>
+        @if (cartaoDaFrente(); as cartao) {
+          @if (contaDoCartao(cartao); as conta) {
+            <p class="mt-2 text-center text-sm text-[var(--p-text-muted-color)]">{{ conta }}</p>
+          }
+        }
+      }
+      @if (cartaoEmGestao(); as cartao) {
+      <p-dialog
+        header="Cartão"
+        [visible]="true"
+        [modal]="true"
+        [draggable]="false"
+        [resizable]="false"
+        [closable]="true"
+        appendTo="body"
+        [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+        (visibleChange)="fecharGestao($event)"
+      >
+        <div
+          class="cartao-previa"
+          data-preview="gestao"
+          [attr.data-banco]="cartao.bank"
+          [style.--cor]="aparenciaDoCartao(cartao.bank).cor"
+          [style.--tinta]="aparenciaDoCartao(cartao.bank).tinta"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <app-icone-banco [banco]="cartao.bank" [noCartao]="true" />
+          </div>
+          <p class="cartao-previa-final">•••• {{ cartao.lastFour }}</p>
+          <div class="flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium uppercase tracking-wide">{{ cartao.name }}</p>
+              <p class="text-sm">{{ cartao.expiresOn }}</p>
+              <p class="text-sm">Fatura {{ real(cartao.invoiceAmount) }}</p>
+            </div>
+            <app-icone-bandeira [bandeira]="cartao.brand" [banco]="cartao.bank" [noCartao]="true" />
+          </div>
+        </div>
+        @if (contaDoCartao(cartao); as conta) {
+          <p class="mb-3 text-sm text-[var(--p-text-muted-color)]">{{ conta }}</p>
+        }
+        <div class="flex flex-wrap gap-2">
+          <button pButton type="button" [outlined]="true" (click)="abrirEdicao(cartao)"><span pButtonLabel>Editar</span></button>
+          <button pButton type="button" [outlined]="true" (click)="abrirVinculo(cartao)"><span pButtonLabel>Vincular conta</span></button>
+          <button pButton type="button" [outlined]="true" (click)="abrirSaldos(cartao)"><span pButtonLabel>Atualizar saldo</span></button>
+          <button pButton type="button" [outlined]="true" (click)="abrirFatura(cartao)"><span pButtonLabel>Pagar fatura</span></button>
+          <button pButton type="button" severity="danger" [outlined]="true" (click)="desativarId.set(cartao.id)"><span pButtonLabel>Desativar</span></button>
+        </div>
+        @if (saldosId()) {
+          <form class="mt-3 flex flex-col gap-2" (submit)="$event.preventDefault(); enviarSaldos()">
+            <input pInputText data-field="invoiceAmount" placeholder="Fatura" [ngModel]="faturaCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="faturaCartao.set($event)" />
+            <input pInputText data-field="availableLimit" placeholder="Limite disponível" [ngModel]="disponivelCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="disponivelCartao.set($event)" />
+            <button pButton type="submit"><span pButtonLabel>Salvar saldos</span></button>
+          </form>
+        }
+        @if (desativarId()) {
+          <div class="mt-3 flex flex-col gap-2">
+            <p>Desativar este cartão?</p>
+            <button pButton type="button" (click)="confirmarDesativacao()"><span pButtonLabel>Confirmar</span></button>
+            <button pButton type="button" [outlined]="true" (click)="desativarId.set('')"><span pButtonLabel>Cancelar</span></button>
+          </div>
+        }
+        @if (faturaId()) {
+          <div class="mt-3 flex flex-col gap-2">
+            <p>Confirmar pagamento da fatura</p>
+            <select data-field="invoiceAccount" [ngModel]="contaFatura()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="contaFatura.set($event)">
+              @for (conta of contas(); track conta.id) {
+                <option [value]="conta.id">{{ conta.bank }} {{ conta.number }}</option>
+              }
+            </select>
+            <button pButton type="button" (click)="confirmarFatura()"><span pButtonLabel>Confirmar pagamento</span></button>
+          </div>
+        }
+      </p-dialog>
       }
       @if (formularioCartao()) {
-        <form class="mt-3 flex flex-col gap-2" (submit)="$event.preventDefault(); enviarCartao()">
-          <input pInputText data-field="cardName" placeholder="Nome" [ngModel]="nomeCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="nomeCartao.set($event)" />
-          <input pInputText data-field="lastFour" placeholder="Final" [ngModel]="finalCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="finalCartao.set($event)" />
-          <input pInputText data-field="expiresOn" placeholder="Validade" [ngModel]="validadeCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="validadeCartao.set($event)" />
-          <input pInputText data-field="cardBank" placeholder="Banco" [ngModel]="bancoCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="bancoCartao.set($event)" />
-          <input pInputText data-field="brand" placeholder="Bandeira" [ngModel]="bandeiraCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="bandeiraCartao.set($event)" />
-          <input pInputText data-field="limit" placeholder="Limite" [ngModel]="limiteCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="limiteCartao.set($event)" />
-          <input pInputText data-field="availableLimit" placeholder="Limite disponível" [ngModel]="disponivelCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="disponivelCartao.set($event)" />
-          <input pInputText data-field="invoiceAmount" placeholder="Fatura" [ngModel]="faturaCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="faturaCartao.set($event)" />
-          <input pInputText data-field="dueDay" placeholder="Vencimento" [ngModel]="vencimentoCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="vencimentoCartao.set($event)" />
-          <button pButton type="submit"><span pButtonLabel>Salvar cartão</span></button>
-        </form>
-      }
-      @if (saldosId()) {
-        <form class="mt-3 flex flex-col gap-2" (submit)="$event.preventDefault(); enviarSaldos()">
-          <input pInputText data-field="invoiceAmount" placeholder="Fatura" [ngModel]="faturaCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="faturaCartao.set($event)" />
-          <input pInputText data-field="availableLimit" placeholder="Limite disponível" [ngModel]="disponivelCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="disponivelCartao.set($event)" />
-          <button pButton type="submit"><span pButtonLabel>Salvar saldos</span></button>
-        </form>
-      }
-      @if (desativarId()) {
-        <div class="mt-3 flex flex-col gap-2">
-          <p>Desativar este cartão?</p>
-          <button pButton type="button" (click)="confirmarDesativacao()"><span pButtonLabel>Confirmar</span></button>
-          <button pButton type="button" [outlined]="true" (click)="desativarId.set('')"><span pButtonLabel>Cancelar</span></button>
+      <p-dialog
+        [header]="editandoId() ? 'Editar cartão' : 'Cadastrar cartão'"
+        [visible]="true"
+        [modal]="true"
+        [draggable]="false"
+        [resizable]="false"
+        [closable]="true"
+        appendTo="body"
+        [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+        (visibleChange)="fecharFormularioCartao($event)"
+      >
+        <div
+          class="cartao-previa"
+          data-preview="cartao"
+          aria-label="Prévia do cartão"
+          [attr.data-banco]="bancoCartao()"
+          [style.--cor]="aparenciaCartao().cor"
+          [style.--tinta]="aparenciaCartao().tinta"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <app-icone-banco [banco]="bancoCartao()" [noCartao]="true" />
+          </div>
+          <p class="cartao-previa-final">•••• {{ finalCartao() || '••••' }}</p>
+          <div class="flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium uppercase tracking-wide">{{ nomeCartao() || 'Nome' }}</p>
+              <p class="text-sm">{{ validadeCartao() || 'MM/AA' }}</p>
+            </div>
+            <app-icone-bandeira [bandeira]="bandeiraCartao()" [banco]="bancoCartao()" [noCartao]="true" />
+          </div>
         </div>
+        <form class="flex flex-col gap-2" (submit)="$event.preventDefault(); enviarCartao()">
+          @if (erroFormulario()) {
+            <p-message severity="error" role="alert">{{ erroFormulario() }}</p-message>
+          }
+          <input pInputText class="w-full" maxlength="80" data-field="cardName" placeholder="Nome" [ngModel]="nomeCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="nomeCartao.set($event)" />
+          <div class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
+            <input pInputText class="w-full" maxlength="4" inputmode="numeric" data-field="lastFour" placeholder="Final" aria-label="Final" [ngModel]="finalCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="finalCartao.set($event)" />
+            <input pInputText class="w-full" maxlength="5" inputmode="numeric" data-field="expiresOn" placeholder="MM/AA" aria-label="Validade" [ngModel]="validadeCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="definirValidade($event)" />
+            <input pInputText class="w-full" maxlength="2" inputmode="numeric" data-field="dueDay" placeholder="Venc." aria-label="Vencimento" [ngModel]="vencimentoCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="vencimentoCartao.set($event)" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <p-select
+              class="w-full"
+              [fluid]="true"
+              data-field="cardBank"
+              ariaLabel="Banco"
+              placeholder="Banco"
+              [options]="bancosOpcoes()"
+              appendTo="body"
+              [ngModel]="bancoCartao()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="bancoCartao.set($event)"
+            >
+              <ng-template #selectedItem let-banco>
+                <span class="flex items-center gap-2"><app-icone-banco [banco]="banco" />{{ banco }}</span>
+              </ng-template>
+              <ng-template #item let-banco>
+                <span class="flex items-center gap-2"><app-icone-banco [banco]="banco" />{{ banco }}</span>
+              </ng-template>
+            </p-select>
+            <p-select
+              class="w-full"
+              [fluid]="true"
+              data-field="brand"
+              ariaLabel="Bandeira"
+              placeholder="Bandeira"
+              [options]="bandeirasOpcoes()"
+              appendTo="body"
+              [ngModel]="bandeiraCartao()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="bandeiraCartao.set($event)"
+            >
+              <ng-template #selectedItem let-bandeira>
+                <span class="flex items-center gap-2"><app-icone-bandeira [bandeira]="bandeira" />{{ bandeira }}</span>
+              </ng-template>
+              <ng-template #item let-bandeira>
+                <span class="flex items-center gap-2"><app-icone-bandeira [bandeira]="bandeira" />{{ bandeira }}</span>
+              </ng-template>
+            </p-select>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input pInputText class="w-full" maxlength="13" inputmode="decimal" data-field="limit" placeholder="Limite" aria-label="Limite" [ngModel]="limiteCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="limiteCartao.set($event)" />
+            <input pInputText class="w-full" maxlength="13" inputmode="decimal" data-field="availableLimit" placeholder="Disponível" aria-label="Limite disponível" [ngModel]="disponivelCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="disponivelCartao.set($event)" />
+            <input pInputText class="w-full" maxlength="13" inputmode="decimal" data-field="invoiceAmount" placeholder="Fatura" aria-label="Fatura" [ngModel]="faturaCartao()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="faturaCartao.set($event)" />
+          </div>
+          <button pButton type="submit" class="w-full"><span pButtonLabel>Salvar cartão</span></button>
+        </form>
+      </p-dialog>
       }
-      @if (faturaId()) {
-        <div class="mt-3 flex flex-col gap-2">
-          <p>Confirmar pagamento da fatura</p>
-          <select data-field="invoiceAccount" [ngModel]="contaFatura()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="contaFatura.set($event)">
-            @for (conta of contas(); track conta.id) {
-              <option [value]="conta.id">{{ conta.bank }} {{ conta.number }}</option>
-            }
-          </select>
-          <button pButton type="button" (click)="confirmarFatura()"><span pButtonLabel>Confirmar pagamento</span></button>
+      @if (vinculoAberto()) {
+      <p-dialog
+        header="Vincular conta"
+        [visible]="true"
+        [modal]="true"
+        [draggable]="false"
+        [resizable]="false"
+        [closable]="true"
+        appendTo="body"
+        [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+        (visibleChange)="fecharVinculoAberto($event)"
+      >
+        <div class="flex flex-col gap-2">
+          <p class="text-sm text-[var(--p-text-muted-color)]">Opcional. A conta continua sendo cadastrada no lançamento.</p>
+          <p-select
+            data-field="cardAccount"
+            ariaLabel="Conta vinculada"
+            [options]="contasOpcoes()"
+            optionLabel="rotulo"
+            optionValue="codigo"
+            appendTo="body"
+            placeholder="Nenhuma conta"
+            [ngModel]="contaCartao()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="contaCartao.set($event)"
+          />
+          <button pButton type="button" (click)="confirmarVinculo()"><span pButtonLabel>Vincular</span></button>
+          <button pButton type="button" [outlined]="true" (click)="pularVinculo()"><span pButtonLabel>Agora não</span></button>
         </div>
+      </p-dialog>
       }
     </p-card>
     }

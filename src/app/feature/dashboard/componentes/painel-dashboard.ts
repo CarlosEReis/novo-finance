@@ -3,24 +3,32 @@ import { FormsModule } from '@angular/forms';
 import { ArrowDown } from '@primeicons/angular/arrow-down';
 import { ArrowUp } from '@primeicons/angular/arrow-up';
 import { ChartBar } from '@primeicons/angular/chart-bar';
+import { ChevronLeft } from '@primeicons/angular/chevron-left';
+import { ChevronRight } from '@primeicons/angular/chevron-right';
 import { CreditCard } from '@primeicons/angular/credit-card';
+import { Plus } from '@primeicons/angular/plus';
 import { Wallet } from '@primeicons/angular/wallet';
 import { Card } from 'primeng/card';
+import { Dialog } from 'primeng/dialog';
 import { InputGroup } from 'primeng/inputgroup';
-import { ButtonDirective, ButtonLabel } from 'primeng/button';
+import { ButtonDirective, ButtonIcon, ButtonLabel } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
+import { Message } from 'primeng/message';
 import { ProgressBar } from 'primeng/progressbar';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { Table } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { formatarDia, formatarPercentual, formatarReal, ROTULO_TIPO } from '../../../shared/dinheiro';
+import { dinheiroParaApi, formatarDia, formatarPercentual, formatarReal, ROTULO_TIPO } from '../../../shared/dinheiro';
 import { ValorContado } from '../../../shared/valor-contado';
 import { ResponseLancamento } from '../../lancamentos/lancamentos-api';
 import { CartoesApi, RequestCartao, ResponseCartao } from '../cartoes-api';
 import { ResponseConta } from '../../lancamentos/contas-api';
 import { FaixaFluxo, ResponseResumo, TotalCategoria } from '../dashboard-api';
+import { aparenciaDoBanco, mascaraValidade } from '../aparencia-cartao';
+import { IconeBanco } from './icone-banco';
+import { IconeBandeira } from './icone-bandeira';
 
 interface FluxoBarra {
   rotulo: string;
@@ -63,11 +71,19 @@ function passoDoFluxo(maior: number): number {
     InputGroup,
     InputText,
     ButtonDirective,
+    ButtonIcon,
     ButtonLabel,
+    Dialog,
+    Message,
+    IconeBanco,
+    IconeBandeira,
     Wallet,
     ArrowDown,
     ArrowUp,
     CreditCard,
+    Plus,
+    ChevronLeft,
+    ChevronRight,
     ChartBar,
     ValorContado,
   ],
@@ -197,16 +213,36 @@ function passoDoFluxo(maior: number): number {
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 20rem;
+      height: 26rem;
       margin: 0.15rem auto 0.15rem;
       overflow: hidden;
     }
 
     .pilha {
       position: relative;
-      width: min(72%, 22.5rem);
+      width: min(86%, 26.5rem);
       aspect-ratio: 85.6 / 53.98;
       translate: 0 12%;
+    }
+
+    .cartao-previa {
+      display: flex;
+      aspect-ratio: 85.6 / 53.98;
+      flex-direction: column;
+      justify-content: space-between;
+      margin-bottom: 0.85rem;
+      border-radius: 0.9rem;
+      background:
+        linear-gradient(145deg, rgb(255 255 255 / 0.18), transparent 48%),
+        var(--cor, #0f172a);
+      padding: 1rem 1.1rem;
+      color: var(--tinta, #f8fafc);
+      box-shadow: 0 16px 28px -18px rgb(0 0 0 / 0.65);
+    }
+
+    .cartao-previa-final {
+      font-size: 1.15rem;
+      letter-spacing: 0.16em;
     }
 
     .cartao-fisico {
@@ -233,6 +269,8 @@ function passoDoFluxo(maior: number): number {
     .cartao-fisico[data-camada='0'] {
       z-index: 3;
       transform: translate(0%, 2%) rotate(-5deg);
+      pointer-events: auto;
+      cursor: pointer;
     }
 
     .cartao-fisico[data-camada='1'] {
@@ -427,13 +465,23 @@ export class PainelDashboard {
   readonly lancamentos = input.required<ResponseLancamento[]>();
   readonly cartoes = input<ResponseCartao[]>([]);
   readonly contas = input<ResponseConta[]>([]);
+  readonly bancos = input<string[]>([]);
+  readonly bandeiras = input<string[]>([]);
+  readonly erroCartao = input('');
   readonly salvarCartao = output<{ id?: string; cartao: RequestCartao }>();
   readonly salvarSaldos = output<{ id: string; availableLimit: string; invoiceAmount: string }>();
   readonly desativarCartao = output<string>();
   readonly pagarFatura = output<{ id: string; accountId: string }>();
   private readonly cartoesApi = inject(CartoesApi);
   protected readonly cartoesAtivos = computed(() => this.cartoes().filter((cartao) => cartao.active));
+  protected readonly frente = signal(0);
+  protected readonly sentido = signal<'proximo' | 'anterior' | null>(null);
+  protected readonly cartaoDaFrente = computed(() => this.cartoesAtivos()[this.frente()] ?? null);
+  protected readonly gestaoId = signal('');
+  protected readonly cartaoEmGestao = computed(() => this.cartoesAtivos().find((cartao) => cartao.id === this.gestaoId()) ?? null);
+  private idsVistos = new Set<string>();
   protected readonly formularioCartao = signal(false);
+  protected readonly erroFormulario = signal('');
   protected readonly editandoId = signal('');
   protected readonly nomeCartao = signal('Nubank');
   protected readonly finalCartao = signal('4418');
@@ -444,6 +492,17 @@ export class PainelDashboard {
   protected readonly disponivelCartao = signal('2000.00');
   protected readonly faturaCartao = signal('0.00');
   protected readonly vencimentoCartao = signal('10');
+  protected readonly contaCartao = signal('');
+  protected readonly vinculoAberto = signal(false);
+  protected readonly contasOpcoes = computed(() => [
+    { codigo: '', rotulo: 'Nenhuma conta' },
+    ...this.contas().map((conta) => ({ codigo: conta.id, rotulo: `${conta.bank} ${conta.number}` })),
+  ]);
+  protected readonly bancosOpcoes = computed(() => comValorAtual(this.bancos(), this.bancoCartao()));
+  protected readonly bandeirasOpcoes = computed(() => comValorAtual(this.bandeiras(), this.bandeiraCartao()));
+  protected readonly aparenciaCartao = computed(() => aparenciaDoBanco(this.bancoCartao()));
+  private cartaoPendente: RequestCartao | null = null;
+  private cartaoEmEdicao: ResponseCartao | null = null;
   protected readonly saldosId = signal('');
   protected readonly desativarId = signal('');
   protected readonly faturaId = signal('');
@@ -551,6 +610,34 @@ export class PainelDashboard {
         passos.forEach((id) => window.clearTimeout(id));
       });
     });
+
+    effect(() => {
+      if (this.erroCartao()) {
+        this.erroFormulario.set(this.erroCartao());
+        this.formularioCartao.set(true);
+      }
+    });
+
+    effect(() => {
+      const lista = this.cartoesAtivos();
+      if (this.idsVistos.size === 0) {
+        for (const cartao of lista) {
+          this.idsVistos.add(cartao.id);
+        }
+      } else {
+        const novo = lista.find((cartao) => !this.idsVistos.has(cartao.id));
+        for (const cartao of lista) {
+          this.idsVistos.add(cartao.id);
+        }
+        if (novo) {
+          this.frente.set(lista.findIndex((cartao) => cartao.id === novo.id));
+          return;
+        }
+      }
+      if (this.frente() >= lista.length) {
+        this.frente.set(Math.max(0, lista.length - 1));
+      }
+    });
   }
   protected readonly topoFluxo = computed(() => {
     const maior = Math.max(...this.barras().map((barra) => this.totalFluxo(barra)), 1);
@@ -583,8 +670,96 @@ export class PainelDashboard {
     return `Entrada ${this.eixo(barra.entrada)}, Saída ${this.eixo(barra.saida)}, Investimento ${this.eixo(barra.investimento)}`;
   }
 
+  protected definirValidade(valor: string): void {
+    this.validadeCartao.set(mascaraValidade(valor));
+  }
+
+  protected camada(indice: number): number {
+    const total = this.cartoesAtivos().length;
+    if (total === 0) {
+      return 0;
+    }
+    const distancia = (indice - this.frente() + total) % total;
+    return Math.min(distancia, 2);
+  }
+
+  protected papel(indice: number): string | null {
+    const sentido = this.sentido();
+    if (!sentido) {
+      return null;
+    }
+    const total = this.cartoesAtivos().length;
+    const distancia = (indice - this.frente() + total) % total;
+    if (sentido === 'proximo') {
+      if (distancia === 0) {
+        return total === 2 ? 'troca' : 'saindo';
+      }
+      if (distancia === 1) {
+        return 'entrando';
+      }
+      if (distancia === 2) {
+        return 'revelando';
+      }
+      return null;
+    }
+    if (total === 2) {
+      if (distancia === 0) {
+        return 'recuando';
+      }
+      return distancia === 1 ? 'entrando-inverso' : null;
+    }
+    if (distancia === 0) {
+      return 'recuando';
+    }
+    if (distancia === total - 1) {
+      return 'voltando';
+    }
+    return distancia === 1 ? 'afastando' : null;
+  }
+
+  protected anterior(): void {
+    this.paginar('anterior');
+  }
+
+  protected proximo(): void {
+    this.paginar('proximo');
+  }
+
+  protected irPara(indice: number): void {
+    if (this.sentido()) {
+      return;
+    }
+    this.frente.set(indice);
+  }
+
+  protected aparenciaDoCartao(banco: string): { cor: string; tinta: string } {
+    return aparenciaDoBanco(banco);
+  }
+
+  private paginar(sentido: 'proximo' | 'anterior'): void {
+    const total = this.cartoesAtivos().length;
+    if (total < 2 || this.sentido()) {
+      return;
+    }
+    const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduzir) {
+      this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
+      return;
+    }
+    this.sentido.set(sentido);
+    window.setTimeout(() => {
+      if (this.sentido() !== sentido) {
+        return;
+      }
+      this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
+      this.sentido.set(null);
+    }, 580);
+  }
+
   protected abrirNovoCartao(): void {
+    this.erroFormulario.set('');
     this.editandoId.set('');
+    this.cartaoEmEdicao = null;
     this.nomeCartao.set('');
     this.finalCartao.set('');
     this.validadeCartao.set('');
@@ -594,11 +769,31 @@ export class PainelDashboard {
     this.disponivelCartao.set('');
     this.faturaCartao.set('0.00');
     this.vencimentoCartao.set('');
+    this.contaCartao.set('');
     this.formularioCartao.set(true);
   }
 
+  protected abrirGestao(cartao: ResponseCartao, indice: number): void {
+    if (this.camada(indice) !== 0) {
+      return;
+    }
+    this.gestaoId.set(cartao.id);
+  }
+
+  protected fecharGestao(aberto: boolean): void {
+    if (!aberto) {
+      this.gestaoId.set('');
+      this.saldosId.set('');
+      this.desativarId.set('');
+      this.faturaId.set('');
+    }
+  }
+
   protected abrirEdicao(cartao: ResponseCartao): void {
+    this.gestaoId.set('');
+    this.erroFormulario.set('');
     this.editandoId.set(cartao.id);
+    this.cartaoEmEdicao = cartao;
     this.nomeCartao.set(cartao.name);
     this.finalCartao.set(cartao.lastFour);
     this.validadeCartao.set(cartao.expiresOn);
@@ -608,25 +803,108 @@ export class PainelDashboard {
     this.disponivelCartao.set(cartao.availableLimit);
     this.faturaCartao.set(cartao.invoiceAmount);
     this.vencimentoCartao.set(String(cartao.dueDay));
+    this.contaCartao.set(cartao.accountId ?? '');
     this.formularioCartao.set(true);
   }
 
   protected enviarCartao(): void {
-    this.salvarCartao.emit({
-      id: this.editandoId() || undefined,
-      cartao: {
-        name: this.nomeCartao(),
-        lastFour: this.finalCartao(),
-        expiresOn: this.validadeCartao(),
-        bank: this.bancoCartao(),
-        brand: this.bandeiraCartao(),
-        limit: this.limiteCartao(),
-        availableLimit: this.disponivelCartao(),
-        invoiceAmount: this.faturaCartao(),
-        dueDay: Number(this.vencimentoCartao()),
-      },
-    });
+    const cartao = this.cartaoDoFormulario(this.cartaoEmEdicao?.accountId ?? null);
+    const problema = problemaDoCartao(cartao);
+    if (problema) {
+      this.erroFormulario.set(problema);
+      return;
+    }
+    this.erroFormulario.set('');
+    if (this.editandoId()) {
+      this.salvarCartao.emit({ id: this.editandoId(), cartao });
+      this.formularioCartao.set(false);
+      return;
+    }
+    this.cartaoPendente = cartao;
+    this.contaCartao.set('');
     this.formularioCartao.set(false);
+    this.vinculoAberto.set(true);
+  }
+
+  protected abrirVinculo(cartao: ResponseCartao): void {
+    this.gestaoId.set('');
+    this.cartaoPendente = null;
+    this.cartaoEmEdicao = cartao;
+    this.contaCartao.set(cartao.accountId ?? '');
+    this.vinculoAberto.set(true);
+  }
+
+  protected confirmarVinculo(): void {
+    const accountId = this.contaCartao() || null;
+    if (this.cartaoPendente) {
+      this.salvarCartao.emit({ cartao: { ...this.cartaoPendente, accountId } });
+      this.cartaoPendente = null;
+    } else if (this.cartaoEmEdicao) {
+      this.salvarCartao.emit({
+        id: this.cartaoEmEdicao.id,
+        cartao: this.cartaoDaResposta(this.cartaoEmEdicao, accountId),
+      });
+    }
+    this.fecharVinculo();
+  }
+
+  protected pularVinculo(): void {
+    if (this.cartaoPendente) {
+      this.salvarCartao.emit({ cartao: { ...this.cartaoPendente, accountId: null } });
+    }
+    this.fecharVinculo();
+  }
+
+  protected fecharFormularioCartao(aberto: boolean): void {
+    if (!aberto) {
+      this.formularioCartao.set(false);
+    }
+  }
+
+  protected fecharVinculoAberto(aberto: boolean): void {
+    if (!aberto) {
+      this.pularVinculo();
+    }
+  }
+
+  private fecharVinculo(): void {
+    this.vinculoAberto.set(false);
+    this.cartaoPendente = null;
+  }
+
+  private cartaoDoFormulario(accountId: string | null): RequestCartao {
+    return {
+      name: this.nomeCartao(),
+      lastFour: this.finalCartao(),
+      expiresOn: this.validadeCartao(),
+      bank: this.bancoCartao(),
+      brand: this.bandeiraCartao(),
+      limit: dinheiroParaApi(this.limiteCartao()) ?? this.limiteCartao(),
+      availableLimit: dinheiroParaApi(this.disponivelCartao()) ?? this.disponivelCartao(),
+      invoiceAmount: dinheiroParaApi(this.faturaCartao()) ?? this.faturaCartao(),
+      dueDay: Number(this.vencimentoCartao()),
+      accountId,
+    };
+  }
+
+  private cartaoDaResposta(cartao: ResponseCartao, accountId: string | null): RequestCartao {
+    return {
+      name: cartao.name,
+      lastFour: cartao.lastFour,
+      expiresOn: cartao.expiresOn,
+      bank: cartao.bank,
+      brand: cartao.brand,
+      limit: cartao.limit,
+      availableLimit: cartao.availableLimit,
+      invoiceAmount: cartao.invoiceAmount,
+      dueDay: cartao.dueDay,
+      accountId,
+    };
+  }
+
+  protected contaDoCartao(cartao: ResponseCartao): string {
+    const conta = this.contas().find((item) => item.id === cartao.accountId);
+    return conta ? `${conta.bank} ${conta.number}` : '';
   }
 
   protected abrirSaldos(cartao: ResponseCartao): void {
@@ -638,10 +916,11 @@ export class PainelDashboard {
   protected enviarSaldos(): void {
     this.salvarSaldos.emit({
       id: this.saldosId(),
-      availableLimit: this.disponivelCartao(),
-      invoiceAmount: this.faturaCartao(),
+      availableLimit: dinheiroParaApi(this.disponivelCartao()) ?? this.disponivelCartao(),
+      invoiceAmount: dinheiroParaApi(this.faturaCartao()) ?? this.faturaCartao(),
     });
     this.saldosId.set('');
+    this.gestaoId.set('');
   }
 
   protected abrirFatura(cartao: ResponseCartao): void {
@@ -652,11 +931,13 @@ export class PainelDashboard {
   protected confirmarFatura(): void {
     this.pagarFatura.emit({ id: this.faturaId(), accountId: this.contaFatura() });
     this.faturaId.set('');
+    this.gestaoId.set('');
   }
 
   protected confirmarDesativacao(): void {
     this.desativarCartao.emit(this.desativarId());
     this.desativarId.set('');
+    this.gestaoId.set('');
   }
 
   protected medida(categoria: TotalCategoria): number {
@@ -666,4 +947,33 @@ export class PainelDashboard {
     }
     return Math.min(100, Math.round(Number(categoria.percentage)));
   }
+}
+
+function problemaDoCartao(cartao: RequestCartao): string {
+  if (!cartao.name.trim()) {
+    return 'Informe o nome do cartão.';
+  }
+  if (!/^\d{4}$/.test(cartao.lastFour)) {
+    return 'Informe os 4 últimos dígitos.';
+  }
+  if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cartao.expiresOn)) {
+    return 'Informe a validade no formato MM/AA.';
+  }
+  if (!Number.isInteger(cartao.dueDay) || cartao.dueDay < 1 || cartao.dueDay > 31) {
+    return 'Informe o dia de vencimento entre 1 e 31.';
+  }
+  if (!cartao.bank || !cartao.brand) {
+    return 'Escolha o banco e a bandeira.';
+  }
+  if (!dinheiroParaApi(cartao.limit) || !dinheiroParaApi(cartao.availableLimit) || !dinheiroParaApi(cartao.invoiceAmount)) {
+    return 'Informe limite, disponível e fatura em reais.';
+  }
+  return '';
+}
+
+function comValorAtual(lista: string[], atual: string): string[] {
+  if (!atual || lista.includes(atual)) {
+    return lista;
+  }
+  return [atual, ...lista];
 }

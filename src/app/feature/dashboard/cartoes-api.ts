@@ -15,6 +15,7 @@ export interface ResponseCartao {
   invoiceAmount: string;
   dueDay: number;
   active: boolean;
+  accountId: string | null;
 }
 
 export interface RequestCartao {
@@ -27,6 +28,7 @@ export interface RequestCartao {
   availableLimit: string;
   invoiceAmount: string;
   dueDay: number;
+  accountId: string | null;
 }
 
 export interface RequestSaldoCartao {
@@ -46,6 +48,11 @@ export interface ResponsePagamentoFatura {
   accountBalance: string;
 }
 
+export interface ResponseOpcoesCartao {
+  banks: string[];
+  brands: string[];
+}
+
 @Service()
 export class CartoesApi {
   private readonly http = inject(HttpClient);
@@ -53,6 +60,10 @@ export class CartoesApi {
 
   listar(): Observable<ResponseCartao[]> {
     return this.http.get<ResponseCartao[]>(`${this.origem}/api/cards`);
+  }
+
+  opcoes(): Observable<ResponseOpcoesCartao> {
+    return this.http.get<ResponseOpcoesCartao>(`${this.origem}/api/card-options`);
   }
 
   criar(requisicao: RequestCartao): Observable<ResponseCartao> {

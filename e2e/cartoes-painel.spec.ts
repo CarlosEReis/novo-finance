@@ -32,6 +32,9 @@ test('o painel de cartão mostra o estado vazio sem cartões inventados', async 
     }),
   );
   await page.route('**/api/cards**', (rota) => rota.fulfill({ json: [] }));
+  await page.route('**/api/card-options**', (rota) =>
+    rota.fulfill({ json: { banks: ['Nubank', 'Itaú'], brands: ['Visa', 'Mastercard'] } }),
+  );
   await page.route('**/api/accounts**', (rota) =>
     rota.fulfill({ json: [{ id: 'conta-principal', bank: 'Principal', number: '0000', balance: '0.00' }] }),
   );

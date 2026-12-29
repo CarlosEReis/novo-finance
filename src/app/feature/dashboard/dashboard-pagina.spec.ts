@@ -1,6 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { expect } from 'vitest';
-import { abrirLista, botao, campo, iniciar, opcoesAbertas, preencher, preencherMes, texto } from '../../testes/apoio';
+import { abrirLista, botao, campo, escolherOpcao, iniciar, opcoesAbertas, preencher, preencherMes, texto } from '../../testes/apoio';
 import { RESUMO_VAZIO } from '../../testes/apoio';
 
 async function conter(trecho: string): Promise<void> {
@@ -27,6 +27,14 @@ function liberarLancamentos(
   }
 }
 
+const OPCOES_CARTAO = { banks: ['Nubank', 'Itaú', 'Bradesco'], brands: ['Visa', 'Mastercard', 'Elo'] };
+
+async function abrirGestaoCartao(harness: { fixture: { whenStable: () => Promise<unknown> } }): Promise<void> {
+  const cartao = document.querySelector('.cartao-fisico[data-camada="0"]') as HTMLElement;
+  cartao.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  await harness.fixture.whenStable();
+}
+
 function liberarCartoes(http: HttpTestingController, cartoes: object[] = [], contas: object[] = []): void {
   for (const pedido of http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/cards') && !requisicao.url.includes('suggested-account'))) {
     if (!pedido.cancelled) {
@@ -36,6 +44,11 @@ function liberarCartoes(http: HttpTestingController, cartoes: object[] = [], con
   for (const pedido of http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/accounts'))) {
     if (!pedido.cancelled) {
       pedido.flush(contas);
+    }
+  }
+  for (const pedido of http.match((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/card-options'))) {
+    if (!pedido.cancelled) {
+      pedido.flush(OPCOES_CARTAO);
     }
   }
 }
@@ -222,18 +235,47 @@ describe('DashboardPagina', () => {
       liberarCartoes(http);
       await harness.fixture.whenStable();
 
-      botao(document.body, 'Cadastrar').click();
+      expect(texto()).not.toContain('Cadastrar');
+      expect(document.querySelector('p-card.painel-cartoes form')).toBeNull();
+      botao(document.body, 'Cadastrar cartão').click();
       await harness.fixture.whenStable();
+      expect(document.querySelector('p-dialog')).toBeTruthy();
+      expect(texto()).not.toContain('Nova conta');
+      expect(texto()).not.toContain('Nenhuma conta');
+      expect(document.querySelector('[data-field="cardAccount"]')).toBeNull();
+      const previa = document.querySelector('[data-preview="cartao"]');
+      expect(previa).toBeTruthy();
+      expect(previa?.textContent).toContain('Nome');
       preencher(campo(document.body, 'cardName'), 'Nubank');
       preencher(campo(document.body, 'lastFour'), '4418');
-      preencher(campo(document.body, 'expiresOn'), '08/29');
-      preencher(campo(document.body, 'cardBank'), 'Nubank');
-      preencher(campo(document.body, 'brand'), 'Mastercard');
+      preencher(campo(document.body, 'expiresOn'), '0829');
+      await harness.fixture.whenStable();
+      expect((campo(document.body, 'expiresOn') as HTMLInputElement).value).toBe('08/29');
+      await abrirLista(campo(document.body, 'cardBank'));
+      expect(opcoesAbertas()).toEqual(expect.arrayContaining(['Nubank', 'Itaú', 'Bradesco']));
+      ([...document.querySelectorAll('.p-select-option, [role="option"]')].find((item) => item.textContent?.trim() === 'Nubank') as HTMLElement).click();
+      await harness.fixture.whenStable();
+      await abrirLista(campo(document.body, 'brand'));
+      expect(opcoesAbertas()).toEqual(expect.arrayContaining(['Visa', 'Mastercard', 'Elo']));
+      ([...document.querySelectorAll('.p-select-option, [role="option"]')].find((item) => item.textContent?.trim() === 'Mastercard') as HTMLElement).click();
+      await harness.fixture.whenStable();
       preencher(campo(document.body, 'limit'), '2000.00');
       preencher(campo(document.body, 'availableLimit'), '2000.00');
       preencher(campo(document.body, 'invoiceAmount'), '0.00');
       preencher(campo(document.body, 'dueDay'), '10');
+      expect(previa?.textContent).toContain('4418');
+      expect(previa?.textContent).toContain('08/29');
+      expect(previa?.getAttribute('data-banco')).toBe('Nubank');
+      expect((previa as HTMLElement).style.getPropertyValue('--cor')).toBe('#820AD1');
+      expect(previa?.querySelector('[data-icone="banco"]')?.getAttribute('src')).toBe('/logos/cartao/bancos/nubank.svg');
+      expect(previa?.querySelector('[data-icone="bandeira"]')?.getAttribute('src')).toBe('/logos/cartao/bandeiras/mastercard.svg');
+      expect((campo(document.body, 'lastFour') as HTMLInputElement).maxLength).toBe(4);
+      expect((campo(document.body, 'expiresOn') as HTMLInputElement).maxLength).toBe(5);
+      expect((campo(document.body, 'dueDay') as HTMLInputElement).maxLength).toBe(2);
       botao(document.body, 'Salvar cartão').click();
+      await harness.fixture.whenStable();
+      expect(texto()).toContain('Vincular conta');
+      botao(document.body, 'Agora não').click();
 
       const criado = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/cards'));
       expect(criado.request.body).toEqual({
@@ -246,6 +288,7 @@ describe('DashboardPagina', () => {
         availableLimit: '2000.00',
         invoiceAmount: '0.00',
         dueDay: 10,
+        accountId: null,
       });
       criado.flush(
         {
@@ -288,6 +331,82 @@ describe('DashboardPagina', () => {
       await harness.fixture.whenStable();
       await conter('Nubank');
       await conter('R$ 0,00');
+      expect(document.querySelector('.cartao-fisico')).toBeTruthy();
+      expect(document.querySelector('.cartao-fisico')?.textContent).toContain('4418');
+      expect(texto()).not.toContain('Editar');
+      expect(texto()).not.toContain('Atualizar saldo');
+    });
+
+    it('deveVincularConta_QuandoEscolhidaNoCadastro', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [], [{ id: 'conta-itau', bank: 'Itaú', number: '12345-6', balance: '500.00' }]);
+      await harness.fixture.whenStable();
+
+      botao(document.body, 'Cadastrar cartão').click();
+      await harness.fixture.whenStable();
+      preencher(campo(document.body, 'cardName'), 'Nubank');
+      preencher(campo(document.body, 'lastFour'), '4418');
+      preencher(campo(document.body, 'expiresOn'), '08/29');
+      await escolherOpcao(campo(document.body, 'cardBank'), 'Nubank');
+      await escolherOpcao(campo(document.body, 'brand'), 'Mastercard');
+      preencher(campo(document.body, 'limit'), '2000.00');
+      preencher(campo(document.body, 'availableLimit'), '2000.00');
+      preencher(campo(document.body, 'invoiceAmount'), '0.00');
+      preencher(campo(document.body, 'dueDay'), '10');
+      botao(document.body, 'Salvar cartão').click();
+      await harness.fixture.whenStable();
+      expect(document.querySelector('[data-field="cardName"]')).toBeNull();
+      await escolherOpcao(campo(document.body, 'cardAccount'), 'Itaú 12345-6');
+      botao(document.body, 'Vincular').click();
+
+      const criado = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/cards'));
+      expect(criado.request.body.accountId).toBe('conta-itau');
+      criado.flush(
+        {
+          id: 'cartao-1',
+          name: 'Nubank',
+          lastFour: '4418',
+          expiresOn: '08/29',
+          bank: 'Nubank',
+          brand: 'Mastercard',
+          limit: '2000.00',
+          availableLimit: '2000.00',
+          invoiceAmount: '0.00',
+          dueDay: 10,
+          active: true,
+          accountId: 'conta-itau',
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      await harness.fixture.whenStable();
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(
+        http,
+        [
+          {
+            id: 'cartao-1',
+            name: 'Nubank',
+            lastFour: '4418',
+            expiresOn: '08/29',
+            bank: 'Nubank',
+            brand: 'Mastercard',
+            limit: '2000.00',
+            availableLimit: '2000.00',
+            invoiceAmount: '0.00',
+            dueDay: 10,
+            active: true,
+            accountId: 'conta-itau',
+          },
+        ],
+        [{ id: 'conta-itau', bank: 'Itaú', number: '12345-6', balance: '500.00' }],
+      );
+      await harness.fixture.whenStable();
+      await conter('Itaú 12345-6');
     });
 
     it('deveOmitirContas_QuandoDashboardAbre', async () => {
@@ -321,9 +440,15 @@ describe('DashboardPagina', () => {
       liberarLancamentos(http);
       liberarCartoes(http, [cartao]);
       await harness.fixture.whenStable();
+      expect(texto()).not.toContain('Editar');
+      await abrirGestaoCartao(harness);
       botao(document.body, 'Editar').click();
       await harness.fixture.whenStable();
+      expect(document.querySelector('[data-preview="cartao"]')?.getAttribute('data-banco')).toBe('Nubank');
+      expect(document.querySelector('[data-preview="cartao"]')?.textContent).toContain('4418');
       preencher(campo(document.body, 'cardName'), 'Nubank Roxinho');
+      await harness.fixture.whenStable();
+      expect(document.querySelector('[data-preview="cartao"]')?.textContent).toContain('Nubank Roxinho');
       botao(document.body, 'Salvar cartão').click();
       const atualizado = http.expectOne((requisicao) => requisicao.method === 'PUT' && requisicao.url.endsWith('/api/cards/cartao-1'));
       expect(atualizado.request.body.name).toBe('Nubank Roxinho');
@@ -357,6 +482,7 @@ describe('DashboardPagina', () => {
       liberarLancamentos(http);
       liberarCartoes(http, [cartao]);
       await harness.fixture.whenStable();
+      await abrirGestaoCartao(harness);
       botao(document.body, 'Atualizar saldo').click();
       await harness.fixture.whenStable();
       preencher(campo(document.body, 'invoiceAmount'), '150.00');
@@ -396,6 +522,7 @@ describe('DashboardPagina', () => {
       await harness.fixture.whenStable();
       await conter('Nubank');
 
+      await abrirGestaoCartao(harness);
       botao(document.body, 'Desativar').click();
       await harness.fixture.whenStable();
       expect(texto()).toContain('Desativar este cartão?');
@@ -431,6 +558,105 @@ describe('DashboardPagina', () => {
       await harness.fixture.whenStable();
       await abrirLista(campo(formulario, 'card'));
       expect(opcoesAbertas()).not.toContain('Nubank');
+    });
+
+    it('deveEnviarLimiteComPonto_QuandoValorUsaVirgula', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http);
+      await harness.fixture.whenStable();
+
+      botao(document.body, 'Cadastrar cartão').click();
+      await harness.fixture.whenStable();
+      preencher(campo(document.body, 'cardName'), 'Nubank');
+      preencher(campo(document.body, 'lastFour'), '4418');
+      preencher(campo(document.body, 'expiresOn'), '0829');
+      await escolherOpcao(campo(document.body, 'cardBank'), 'Nubank');
+      await escolherOpcao(campo(document.body, 'brand'), 'Mastercard');
+      preencher(campo(document.body, 'limit'), '2.000,00');
+      preencher(campo(document.body, 'availableLimit'), '2000,00');
+      preencher(campo(document.body, 'invoiceAmount'), '0,00');
+      preencher(campo(document.body, 'dueDay'), '10');
+      botao(document.body, 'Salvar cartão').click();
+      await harness.fixture.whenStable();
+      botao(document.body, 'Agora não').click();
+
+      const criado = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/cards'));
+      expect(criado.request.body.limit).toBe('2000.00');
+      expect(criado.request.body.availableLimit).toBe('2000.00');
+      expect(criado.request.body.invoiceAmount).toBe('0.00');
+      criado.flush(
+        {
+          id: 'cartao-1',
+          name: 'Nubank',
+          lastFour: '4418',
+          expiresOn: '08/29',
+          bank: 'Nubank',
+          brand: 'Mastercard',
+          limit: '2000.00',
+          availableLimit: '2000.00',
+          invoiceAmount: '0.00',
+          dueDay: 10,
+          active: true,
+        },
+        { status: 201, statusText: 'Created' },
+      );
+      await harness.fixture.whenStable();
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http, [
+        {
+          id: 'cartao-1',
+          name: 'Nubank',
+          lastFour: '4418',
+          expiresOn: '08/29',
+          bank: 'Nubank',
+          brand: 'Mastercard',
+          limit: '2000.00',
+          availableLimit: '2000.00',
+          invoiceAmount: '0.00',
+          dueDay: 10,
+          active: true,
+        },
+      ]);
+      await harness.fixture.whenStable();
+      await conter('Nubank');
+    });
+
+    it('deveMostrarErro_QuandoApiRecusaCartao', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush(RESUMO_VAZIO);
+      liberarFluxo(http);
+      liberarLancamentos(http);
+      liberarCartoes(http);
+      await harness.fixture.whenStable();
+
+      botao(document.body, 'Cadastrar cartão').click();
+      await harness.fixture.whenStable();
+      preencher(campo(document.body, 'cardName'), 'Nubank');
+      preencher(campo(document.body, 'lastFour'), '4418');
+      preencher(campo(document.body, 'expiresOn'), '0829');
+      await escolherOpcao(campo(document.body, 'cardBank'), 'Nubank');
+      await escolherOpcao(campo(document.body, 'brand'), 'Mastercard');
+      preencher(campo(document.body, 'limit'), '2000.00');
+      preencher(campo(document.body, 'availableLimit'), '2000.00');
+      preencher(campo(document.body, 'invoiceAmount'), '0.00');
+      preencher(campo(document.body, 'dueDay'), '10');
+      botao(document.body, 'Salvar cartão').click();
+      await harness.fixture.whenStable();
+      botao(document.body, 'Agora não').click();
+
+      http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/cards')).flush(
+        { title: 'Dados inválidos', status: 400 },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await harness.fixture.whenStable();
+      await conter('Dados inválidos');
+      expect(document.querySelector('[data-field="cardName"]')).toBeTruthy();
+      expect(texto()).toContain('Nenhum cartão cadastrado.');
     });
   });
 
