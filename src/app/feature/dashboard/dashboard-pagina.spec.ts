@@ -214,6 +214,163 @@ describe('DashboardPagina', () => {
       expect(texto()).toContain('Nenhuma despesa paga neste período.');
       expect(texto()).toContain('Nenhum lançamento neste período.');
     }, 15000);
+
+    it('deveBaixarResumoCompletoELancamentos_QuandoClicaBaixar', async () => {
+      const { harness, http } = await iniciar('/dashboard');
+      http.expectOne((requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/summary')).flush({
+        deposit: '6140.00',
+        expense: '1041.00',
+        investment: '0.00',
+        balance: '5099.00',
+        toPay: '0.00',
+        toReceive: '0.00',
+        toReview: '0.00',
+        categories: [{ code: 'HOUSING', name: 'Moradia', amount: '1041.00', percentage: '100.00' }],
+      });
+      liberarFluxo(
+        http,
+        [{ label: '2026-12', deposit: '6140.00', expense: '1041.00', investment: '0.00' }],
+        [{ label: '2026', deposit: '6140.00', expense: '1041.00', investment: '0.00' }],
+      );
+      liberarLancamentos(http, {
+        content: [
+          {
+            id: 'aluguel',
+            name: 'Aluguel',
+            amount: '1041.00',
+            type: 'DESPESA',
+            categoryCode: 'HOUSING',
+            categoryName: 'Moradia',
+            occurredOn: '2026-12-05',
+            status: 'PAGO',
+            schedule: 'UNICO',
+            accountId: 'conta-1',
+            bank: 'Itaú',
+            number: '12345-6',
+            paymentMethod: 'PIX',
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+      });
+      liberarCartoes(
+        http,
+        [
+          {
+            id: 'cartao-1',
+            name: 'Nubank',
+            lastFour: '4418',
+            expiresOn: '08/29',
+            bank: 'Nubank',
+            brand: 'Mastercard',
+            limit: '2000.00',
+            availableLimit: '2000.00',
+            invoiceAmount: '0.00',
+            dueDay: 10,
+            active: true,
+            accountId: 'conta-1',
+          },
+        ],
+        [{ id: 'conta-1', bank: 'Itaú', number: '12345-6', balance: '500.00' }],
+      );
+      await harness.fixture.whenStable();
+
+      let arquivoBlob: Blob | null = null;
+      let nomeArquivo = '';
+      const criarUrl = URL.createObjectURL;
+      const revogarUrl = URL.revokeObjectURL;
+      URL.createObjectURL = (blob: Blob) => {
+        arquivoBlob = blob;
+        return 'blob:resumo';
+      };
+      URL.revokeObjectURL = () => undefined;
+      const clique = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        nomeArquivo = this.download;
+      };
+
+      botao(document.body, 'Baixar').click();
+      const primeira = http.expectOne(
+        (requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/transactions') && requisicao.params.get('size') === '100',
+      );
+      expect(primeira.request.params.get('page')).toBe('0');
+      primeira.flush({
+        content: [
+          {
+            id: 'aluguel',
+            name: 'Aluguel',
+            amount: '1041.00',
+            type: 'DESPESA',
+            categoryCode: 'HOUSING',
+            categoryName: 'Moradia',
+            occurredOn: '2026-12-05',
+            status: 'PAGO',
+            schedule: 'UNICO',
+            accountId: 'conta-1',
+            bank: 'Itaú',
+            number: '12345-6',
+            paymentMethod: 'PIX',
+          },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 101,
+      });
+      const segunda = http.expectOne(
+        (requisicao) => requisicao.method === 'GET' && requisicao.url.includes('/api/transactions') && requisicao.params.get('page') === '1',
+      );
+      segunda.flush({
+        content: [
+          {
+            id: 'salario',
+            name: 'Salário',
+            amount: '6140.00',
+            type: 'DEPOSITO',
+            categoryCode: 'SALARY',
+            categoryName: 'Salário',
+            occurredOn: '2026-12-01',
+            status: 'PAGO',
+            schedule: 'UNICO',
+            accountId: 'conta-1',
+            bank: 'Itaú',
+            number: '12345-6',
+          },
+        ],
+        page: 1,
+        size: 100,
+        totalElements: 101,
+      });
+      await harness.fixture.whenStable();
+      await Promise.resolve();
+
+      URL.createObjectURL = criarUrl;
+      URL.revokeObjectURL = revogarUrl;
+      HTMLAnchorElement.prototype.click = clique;
+
+      const arquivo = await arquivoBlob!.text();
+      expect(nomeArquivo).toMatch(/\.xls$/);
+      expect(arquivoBlob!.type).toBe('application/vnd.ms-excel');
+      expect(arquivo).toContain('ss:Name="Resumo"');
+      expect(arquivo).toContain('ss:Name="Categorias"');
+      expect(arquivo).toContain('ss:Name="Fluxo mensal"');
+      expect(arquivo).toContain('ss:Name="Fluxo anual"');
+      expect(arquivo).toContain('ss:Name="Contas"');
+      expect(arquivo).toContain('ss:Name="Cartões"');
+      expect(arquivo).toContain('ss:Name="Lançamentos"');
+      expect(arquivo.indexOf('ss:Name="Resumo"')).toBeLessThan(arquivo.indexOf('Aluguel'));
+      expect(arquivo.indexOf('ss:Name="Lançamentos"')).toBeLessThan(arquivo.indexOf('Aluguel'));
+      expect(arquivo).toContain('>Entradas</Data>');
+      expect(arquivo).toContain('>R$ 6.140,00</Data>');
+      expect(arquivo).toContain('>Moradia</Data>');
+      expect(arquivo).toContain('>100,00%</Data>');
+      expect(arquivo).toContain('>2026-12</Data>');
+      expect(arquivo).toContain('>Itaú</Data>');
+      expect(arquivo).toContain('>4418</Data>');
+      expect(arquivo).toContain('>Aluguel</Data>');
+      expect(arquivo).toContain('>Salário</Data>');
+      expect(arquivo).toContain('>PIX</Data>');
+    }, 15000);
   });
 
   describe('cartões', () => {

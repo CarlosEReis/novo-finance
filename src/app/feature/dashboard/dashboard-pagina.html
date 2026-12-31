@@ -53,7 +53,7 @@
         [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="escolherRecorte($event)"
       />
-      <button pButton type="button" iconPos="right" [disabled]="!resumo()" (click)="baixar()">
+      <button pButton type="button" iconPos="right" [disabled]="!resumo() || baixando()" (click)="baixar()">
         <svg data-p-icon="download" pButtonIcon aria-hidden="true"></svg>
         <span pButtonLabel>Baixar</span>
       </button>
@@ -73,6 +73,9 @@
     </div>
   </div>
 
+  @if (erroBaixar()) {
+    <p-message severity="error" role="alert">{{ erroBaixar() }}</p-message>
+  }
   @if (fase() === 'erro') {
     <p-message severity="error" role="alert">Não foi possível carregar o período.</p-message>
   } @else {

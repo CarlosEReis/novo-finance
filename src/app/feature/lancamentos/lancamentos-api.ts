@@ -62,8 +62,8 @@ export class LancamentosApi {
     return this.http.get<ResponseCategoria[]>(`${this.origem}/api/categories`);
   }
 
-  listar(de: string, ate: string, pagina: number, nome = ''): Observable<ResponsePaginaLancamentos> {
-    let parametros = new HttpParams().set('from', de).set('to', ate).set('page', pagina).set('size', 20);
+  listar(de: string, ate: string, pagina: number, nome = '', tamanho = 20): Observable<ResponsePaginaLancamentos> {
+    let parametros = new HttpParams().set('from', de).set('to', ate).set('page', pagina).set('size', tamanho);
     if (nome) {
       parametros = parametros.set('name', nome);
     }
