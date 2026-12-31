@@ -304,7 +304,6 @@
               <article
                 class="cartao-fisico"
                 [attr.data-camada]="camada(i)"
-                [attr.data-papel]="papel(i)"
                 [attr.data-banco]="cartao.bank"
                 [style.--cor]="aparenciaDoCartao(cartao.bank).cor"
                 [style.--tinta]="aparenciaDoCartao(cartao.bank).tinta"
@@ -334,13 +333,13 @@
           </div>
         </div>
         <div class="mt-2 flex items-center justify-center gap-3">
-          <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Cartão anterior" [disabled]="cartoesAtivos().length < 2 || !!sentido()" (click)="anterior()">
+          <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Cartão anterior" [disabled]="cartoesAtivos().length < 2" (click)="anterior()">
             <svg data-p-icon="chevron-left" pButtonIcon aria-hidden="true"></svg>
           </button>
           @for (cartao of cartoesAtivos(); track cartao.id; let i = $index) {
             <button type="button" class="bolinha" [attr.aria-current]="i === frente() ? 'true' : null" [attr.aria-label]="cartao.name" (click)="irPara(i)"></button>
           }
-          <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Próximo cartão" [disabled]="cartoesAtivos().length < 2 || !!sentido()" (click)="proximo()">
+          <button pButton type="button" [rounded]="true" [text]="true" [iconOnly]="true" aria-label="Próximo cartão" [disabled]="cartoesAtivos().length < 2" (click)="proximo()">
             <svg data-p-icon="chevron-right" pButtonIcon aria-hidden="true"></svg>
           </button>
         </div>

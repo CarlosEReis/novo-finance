@@ -283,89 +283,13 @@ function passoDoFluxo(maior: number): number {
       transform: translate(-2%, -26%) rotate(4deg);
     }
 
-    .cartao-fisico[data-papel='saindo'] {
-      z-index: 4;
-      animation: swap-sair 0.58s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
-    }
 
-    .cartao-fisico[data-papel='troca'] {
-      z-index: 4;
-      animation: swap-troca 0.58s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
-    }
 
-    .cartao-fisico[data-papel='entrando'],
-    .cartao-fisico[data-papel='entrando-inverso'] {
-      z-index: 3;
-      animation: swap-entrar 0.58s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
-    }
 
-    .cartao-fisico[data-papel='entrando-inverso'] {
-      animation-name: swap-entrar-inverso;
-    }
 
-    .cartao-fisico[data-papel='revelando'] {
-      z-index: 2;
-      animation: swap-revelar 0.58s ease forwards;
-    }
 
-    .cartao-fisico[data-papel='voltando'] {
-      z-index: 4;
-      animation: swap-voltar 0.58s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
-    }
 
-    .cartao-fisico[data-papel='recuando'] {
-      z-index: 3;
-      animation: swap-recuar 0.58s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
-    }
 
-    .cartao-fisico[data-papel='afastando'] {
-      z-index: 2;
-      animation: swap-afastar 0.58s ease forwards;
-    }
-
-    @keyframes swap-sair {
-      0% { transform: translate(0%, 2%) rotate(-5deg); }
-      42% { transform: translate(-12%, -4%) rotate(-14deg) scale(1.03); }
-      100% { transform: translate(-2%, -26%) rotate(4deg); }
-    }
-
-    @keyframes swap-troca {
-      0% { transform: translate(0%, 2%) rotate(-5deg); }
-      40% { transform: translate(-2%, -10%) rotate(-1deg) scale(1.03); }
-      100% { transform: translate(-6%, -14%) rotate(3deg); }
-    }
-
-    @keyframes swap-entrar {
-      0% { transform: translate(-6%, -14%) rotate(3deg); }
-      100% { transform: translate(0%, 2%) rotate(-5deg); }
-    }
-
-    @keyframes swap-entrar-inverso {
-      0% { transform: translate(-6%, -14%) rotate(3deg); }
-      40% { transform: translate(4%, -14%) rotate(12deg) scale(1.03); }
-      100% { transform: translate(0%, 2%) rotate(-5deg); }
-    }
-
-    @keyframes swap-revelar {
-      0% { transform: translate(-2%, -26%) rotate(4deg); }
-      100% { transform: translate(-6%, -14%) rotate(3deg); }
-    }
-
-    @keyframes swap-voltar {
-      0% { transform: translate(-2%, -26%) rotate(4deg); }
-      36% { transform: translate(-10%, -2%) rotate(-16deg) scale(1.03); }
-      100% { transform: translate(0%, 2%) rotate(-5deg); }
-    }
-
-    @keyframes swap-recuar {
-      0% { transform: translate(0%, 2%) rotate(-5deg); }
-      100% { transform: translate(-6%, -14%) rotate(3deg); }
-    }
-
-    @keyframes swap-afastar {
-      0% { transform: translate(-6%, -14%) rotate(3deg); }
-      100% { transform: translate(-2%, -26%) rotate(4deg); }
-    }
 
     .bolinha {
       width: 0.45rem;
@@ -475,7 +399,6 @@ export class PainelDashboard {
   private readonly cartoesApi = inject(CartoesApi);
   protected readonly cartoesAtivos = computed(() => this.cartoes().filter((cartao) => cartao.active));
   protected readonly frente = signal(0);
-  protected readonly sentido = signal<'proximo' | 'anterior' | null>(null);
   protected readonly cartaoDaFrente = computed(() => this.cartoesAtivos()[this.frente()] ?? null);
   protected readonly gestaoId = signal('');
   protected readonly cartaoEmGestao = computed(() => this.cartoesAtivos().find((cartao) => cartao.id === this.gestaoId()) ?? null);
@@ -683,40 +606,6 @@ export class PainelDashboard {
     return Math.min(distancia, 2);
   }
 
-  protected papel(indice: number): string | null {
-    const sentido = this.sentido();
-    if (!sentido) {
-      return null;
-    }
-    const total = this.cartoesAtivos().length;
-    const distancia = (indice - this.frente() + total) % total;
-    if (sentido === 'proximo') {
-      if (distancia === 0) {
-        return total === 2 ? 'troca' : 'saindo';
-      }
-      if (distancia === 1) {
-        return 'entrando';
-      }
-      if (distancia === 2) {
-        return 'revelando';
-      }
-      return null;
-    }
-    if (total === 2) {
-      if (distancia === 0) {
-        return 'recuando';
-      }
-      return distancia === 1 ? 'entrando-inverso' : null;
-    }
-    if (distancia === 0) {
-      return 'recuando';
-    }
-    if (distancia === total - 1) {
-      return 'voltando';
-    }
-    return distancia === 1 ? 'afastando' : null;
-  }
-
   protected anterior(): void {
     this.paginar('anterior');
   }
@@ -726,9 +615,6 @@ export class PainelDashboard {
   }
 
   protected irPara(indice: number): void {
-    if (this.sentido()) {
-      return;
-    }
     this.frente.set(indice);
   }
 
@@ -738,22 +624,10 @@ export class PainelDashboard {
 
   private paginar(sentido: 'proximo' | 'anterior'): void {
     const total = this.cartoesAtivos().length;
-    if (total < 2 || this.sentido()) {
+    if (total < 2) {
       return;
     }
-    const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduzir) {
-      this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
-      return;
-    }
-    this.sentido.set(sentido);
-    window.setTimeout(() => {
-      if (this.sentido() !== sentido) {
-        return;
-      }
-      this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
-      this.sentido.set(null);
-    }, 580);
+    this.frente.update((atual) => (sentido === 'proximo' ? atual + 1 : atual - 1 + total) % total);
   }
 
   protected abrirNovoCartao(): void {
