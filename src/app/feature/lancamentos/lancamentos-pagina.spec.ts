@@ -637,6 +637,60 @@ describe('LancamentosPagina', () => {
     });
   });
 
+  describe('importação', () => {
+    it('deveCriarLancamentos_QuandoArquivoEnviado', async () => {
+      const { harness, http } = await iniciar('/');
+      preencherMes(http, { content: [aluguel], page: 0, size: 20, totalElements: 1 });
+      await harness.fixture.whenStable();
+
+      const campoArquivo = document.querySelector('input[aria-label="Arquivo de lançamentos"]') as HTMLInputElement;
+      const arquivo = new File(
+        ['Data;Nome;Tipo;Categoria;Valor;Status;Agenda;Natureza;Conta;Meio;Cartão\n05/12/2026;Mercado;Despesa;Alimentação;R$ 80,00;Pago;Único;;Principal 0000;PIX;\n'],
+        'lancamentos.csv',
+        { type: 'text/csv' },
+      );
+      Object.defineProperty(campoArquivo, 'files', { value: [arquivo] });
+      campoArquivo.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+
+      const criado = http.expectOne((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/transactions'));
+      expect(criado.request.body).toEqual({
+        name: 'Mercado',
+        amount: '80.00',
+        type: 'DESPESA',
+        categoryCode: 'FOOD',
+        occurredOn: '2026-12-05',
+        status: 'PAGO',
+        schedule: 'UNICO',
+        accountId: 'conta-principal',
+        paymentMethod: 'PIX',
+      });
+      criado.flush({ ...aluguel, id: 'novo', name: 'Mercado', amount: '80.00' }, { status: 201, statusText: 'Created' });
+      await harness.fixture.whenStable();
+      preencherMes(http, { content: [{ ...aluguel, name: 'Mercado' }], page: 0, size: 20, totalElements: 1 });
+      await harness.fixture.whenStable();
+      expect(texto()).toContain('Mercado');
+    });
+
+    it('deveMostrarErro_QuandoArquivoSemTabela', async () => {
+      const { harness, http } = await iniciar('/');
+      preencherMes(http);
+      await harness.fixture.whenStable();
+
+      const campoArquivo = document.querySelector('input[aria-label="Arquivo de lançamentos"]') as HTMLInputElement;
+      Object.defineProperty(campoArquivo, 'files', {
+        value: [new File(['Aluguel;1041'], 'lancamentos.csv', { type: 'text/csv' })],
+      });
+      campoArquivo.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+      await Promise.resolve();
+      await harness.fixture.whenStable();
+
+      expect(texto()).toContain('tabela de lançamentos');
+      http.expectNone((requisicao) => requisicao.method === 'POST' && requisicao.url.endsWith('/api/transactions'));
+    });
+  });
+
   describe('sair', () => {
     it('encerra a sessão e a próxima abertura do mês mostra o login', async () => {
       const { harness, http } = await iniciar('/');

@@ -72,8 +72,23 @@
         <span pButtonLabel>Filtrar</span>
       </button>
       <button pButton type="button" (click)="abrirNovo()"><span pButtonLabel>Novo lançamento</span></button>
+      <input
+        #arquivoLancamentos
+        class="sr-only"
+        type="file"
+        accept=".xls,.csv,text/csv,application/vnd.ms-excel"
+        aria-label="Arquivo de lançamentos"
+        (change)="importarArquivo(arquivoLancamentos)"
+      />
+      <button pButton type="button" [outlined]="true" [disabled]="importando()" (click)="arquivoLancamentos.click()">
+        <span pButtonLabel>Importar</span>
+      </button>
     </div>
   </div>
+
+  @if (erroImportacao()) {
+    <p-message severity="error" role="alert">{{ erroImportacao() }}</p-message>
+  }
 
   @if (editando()) {
     <app-dialogo-lancamento

@@ -10,9 +10,11 @@ import { InputGroup } from 'primeng/inputgroup';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
-import { forkJoin, of } from 'rxjs';
+import { concatMap, forkJoin, from, of } from 'rxjs';
 import { RELOGIO, limitesDaSemana, limitesDoAno, limitesDoMes } from '../../core/relogio';
+import { tituloDoProblema } from '../../core/problema';
 import { formatarDia, isoDaData } from '../../shared/dinheiro';
+import { lancamentosDoArquivo } from './arquivo-lancamentos';
 import { TextoDigitado } from '../../shared/texto-digitado';
 import { ConfirmarExclusao } from './componentes/confirmar-exclusao';
 import { DialogoLancamento } from './componentes/dialogo-lancamento';
@@ -79,6 +81,8 @@ export class LancamentosPagina {
   readonly editando = signal(false);
   readonly modeloLancamento = signal<LancamentoFormulario>(this.formularioVazio());
   readonly exclusaoPendente = signal<string | null>(null);
+  readonly importando = signal(false);
+  readonly erroImportacao = signal('');
 
   constructor() {
     this.carregar();
@@ -124,6 +128,35 @@ export class LancamentosPagina {
   protected abrirNovo(): void {
     this.modeloLancamento.set(this.formularioVazio());
     this.editando.set(true);
+  }
+
+  protected async importarArquivo(campo: HTMLInputElement): Promise<void> {
+    const arquivo = campo.files?.[0];
+    campo.value = '';
+    if (!arquivo || this.importando()) {
+      return;
+    }
+    this.erroImportacao.set('');
+    this.importando.set(true);
+    try {
+      const pedidos = lancamentosDoArquivo(await arquivo.text(), this.categorias(), this.contas(), this.cartoes());
+      from(pedidos)
+        .pipe(concatMap((pedido) => this.api.criar(pedido)))
+        .subscribe({
+          complete: () => {
+            this.importando.set(false);
+            this.carregar();
+          },
+          error: (erro: unknown) => {
+            this.importando.set(false);
+            this.erroImportacao.set(tituloDoProblema(erro));
+            this.carregar();
+          },
+        });
+    } catch (erro: unknown) {
+      this.importando.set(false);
+      this.erroImportacao.set(erro instanceof Error ? erro.message : 'Não foi possível ler o arquivo.');
+    }
   }
 
   protected abrirEdicao(linha: ResponseLancamento): void {
